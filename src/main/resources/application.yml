@@ -1,0 +1,26 @@
+spring:
+  application:
+    name: spring-coding-agent
+
+server:
+  port: ${SERVER_PORT:8080}
+
+agent:
+  llm:
+    base-url: ${LLM_BASE_URL:https://api.deepseek.com}
+    api-key: ${LLM_API_KEY:}
+    model-name: ${LLM_MODEL:deepseek-chat}
+    temperature: ${LLM_TEMPERATURE:0.0}
+    timeout-seconds: ${LLM_TIMEOUT_SECONDS:180}
+    max-retries: ${LLM_MAX_RETRIES:0}
+    log-requests: ${LLM_LOG_REQUESTS:false}
+    log-responses: ${LLM_LOG_RESPONSES:false}
+    max-memory-messages: ${AGENT_MAX_MEMORY_MESSAGES:100}
+  prompt:
+    profile: ${AGENT_PROFILE:java-spring}
+    core-resource: classpath:prompts/core-agent.md
+    profiles-base-path: classpath:prompts/profiles/
+  sandbox:
+    allowed-paths: ${AGENT_ALLOWED_PATHS:workspace}
+    command-timeout-seconds: ${AGENT_COMMAND_TIMEOUT_SECONDS:180}
+    memory-dir: ${AGENT_MEMORY_DIR:agent_workspace_states}

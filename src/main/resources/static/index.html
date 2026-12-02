@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spring Coding Agent — Terminal</title>
+    <style>
+        :root {
+            --bg-dark: #1e2128;
+            --bg-panel: #282c34;
+            --text-main: #abb2bf;
+            --text-title: #ffffff;
+            --accent-blue: #4d78cc;
+            --accent-hover: #3b5fa3;
+            --success: #98c379;
+            --error: #e06c75;
+            --warning: #d19a66;
+            --border: #3e4451;
+            --btn-neutral: #4b5263;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            overflow-x: hidden;
+        }
+
+        .terminal-container {
+            background-color: var(--bg-panel);
+            width: 100%;
+            max-width: 820px;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            padding: 30px;
+            border: 1px solid var(--border);
+            margin-top: 40px;
+            margin-bottom: 24px;
+            box-sizing: border-box;
+        }
+
+        .header { display: flex; align-items: center; margin-bottom: 12px; }
+        .header h1 { color: var(--text-title); font-size: 24px; margin: 0; display: flex; align-items: center; gap: 10px; }
+        .header h1::before { content: "✦"; color: var(--accent-blue); }
+        p.subtitle { font-size: 14px; margin-bottom: 24px; color: #8a93a5; }
+
+        .input-group { display: flex; flex-direction: column; gap: 15px; margin-bottom: 24px; }
+        input[type="text"], textarea {
+            background-color: var(--bg-dark);
+            border: 1px solid var(--border);
+            color: var(--text-title);
+            padding: 15px;
+            border-radius: 8px;
+            font-family: inherit;
+            font-size: 14px;
+            width: 100%;
+            box-sizing: border-box;
+        }
+        textarea { resize: vertical; min-height: 110px; }
+        input[type="text"]:focus, textarea:focus { outline: none; border-color: var(--accent-blue); }
+
+        .action-btn {
+            background: none;
+            border: 1px solid var(--border);
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            color: var(--accent-blue);
+            border-color: var(--accent-blue);
+            background: rgba(77, 120, 204, 0.1);
+        }
+
+        .button-group { display: flex; justify-content: flex-end; gap: 12px; }
+        button.agent-btn {
+            background-color: var(--accent-blue);
+            color: white;
+            border: none;
+            padding: 12px 22px;
+            border-radius: 6px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            font-size: 14px;
+        }
+        button.agent-btn:hover { background-color: var(--accent-hover); }
+        button.agent-btn:disabled { background-color: #4b5263; cursor: not-allowed; }
+        .btn-stop { background-color: var(--warning); color: #282c34; display: none; }
+
+        .result-card { background-color: var(--bg-dark); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; display: none; margin-top: 20px; }
+        .result-header { padding: 10px 15px; font-size: 13px; font-weight: bold; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--border); }
+        .result-header.success { color: var(--success); }
+        .result-header.error { color: var(--error); }
+        .result-header.loading { color: var(--accent-blue); }
+        .result-body { padding: 20px; font-family: 'Courier New', Courier, monospace; font-size: 14px; white-space: pre-wrap; line-height: 1.5; color: var(--text-title); max-height: 420px; overflow-y: auto; scroll-behavior: smooth; }
+
+        .dir-display { background: var(--bg-dark); border: 1px solid var(--border); padding: 12px; border-radius: 8px; min-height: 44px; display: flex; flex-direction: column; gap: 8px; }
+        .dir-tag { background: #2c313a; border: 1px solid #4b5363; padding: 8px 12px; border-radius: 4px; font-family: 'Courier New', monospace; font-size: 12px; color: #d7dae0; word-break: break-all; }
+        .dir-empty { color: #5c6370; font-size: 13px; font-style: italic; }
+
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); backdrop-filter: blur(3px); z-index: 2000; display: none; align-items: center; justify-content: center; }
+        .modal-overlay.show { display: flex; }
+        .modal { background: var(--bg-panel); border: 1px solid var(--border); border-radius: 10px; width: 90%; max-width: 600px; display: flex; flex-direction: column; box-shadow: 0 15px 40px rgba(0,0,0,0.6); }
+        .modal-header { padding: 15px 20px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+        .modal-header h3 { margin: 0; font-size: 16px; color: var(--text-title); }
+        .modal-close { background: none; border: none; color: var(--text-main); font-size: 24px; cursor: pointer; }
+        .modal-body { padding: 20px; }
+        .modal-footer { padding: 15px 20px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 10px; }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+<div class="terminal-container">
+    <div class="header">
+        <h1>Spring Coding Agent</h1>
+    </div>
+    <p class="subtitle">Describe an engineering task. All file and build operations are strictly enforced by the configured workspace sandbox.</p>
+
+    <div class="input-group">
+        <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: -5px;">
+            <label style="font-size: 13px; font-weight: 600; color: var(--text-title);">Target Workspace Directories:</label>
+            <button class="action-btn" id="btnEditDirs" onclick="openDirModal()">Edit Directories</button>
+        </div>
+
+        <div id="dirDisplayList" class="dir-display"></div>
+
+        <textarea id="promptInput" placeholder="e.g., List workspace files and propose a clean refactoring plan for..."></textarea>
+
+        <div class="button-group">
+            <button id="btnStop" class="agent-btn btn-stop" onclick="stopTask()">Stop Execution</button>
+            <button id="btnNewSession" class="agent-btn" style="background-color: var(--btn-neutral);" onclick="startNewSession()">New Session</button>
+            <button id="btnSend" class="agent-btn" onclick="executeTask()">Run Task</button>
+        </div>
+    </div>
+
+    <div class="result-card" id="resultCard">
+        <div class="result-header" id="resultHeader">Status</div>
+        <div class="result-body" id="resultBody">Waiting for execution...</div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="dirModalOverlay">
+    <div class="modal">
+        <div class="modal-header">
+            <h3>Configure Target Directories</h3>
+            <button class="modal-close" onclick="closeDirModal()">&times;</button>
+        </div>
+        <div class="modal-body">
+            <p style="font-size: 13px; color: #8a93a5; margin-top: 0; margin-bottom: 12px;">
+                Enter sandbox-authorized directory paths (<strong>one directory per line</strong>).
+            </p>
+            <textarea id="dirTextarea" rows="6" placeholder="workspace" style="font-family: 'Courier New', monospace; font-size: 13px;"></textarea>
+        </div>
+        <div class="modal-footer">
+            <button class="agent-btn" style="background-color: var(--btn-neutral);" onclick="closeDirModal()">Cancel</button>
+            <button class="agent-btn" onclick="saveDirectories()">Save</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let workspacesList = ["workspace"];
+
+    function renderDirectories() {
+        const display = document.getElementById('dirDisplayList');
+        display.innerHTML = '';
+
+        if (workspacesList.length === 0) {
+            display.innerHTML = '<span class="dir-empty">No directories specified. The agent will use the default sandbox scope.</span>';
+            return;
+        }
+
+        workspacesList.forEach(dir => {
+            const div = document.createElement('div');
+            div.className = 'dir-tag';
+            div.textContent = dir;
+            display.appendChild(div);
+        });
+    }
+
+    function openDirModal() {
+        document.getElementById('dirTextarea').value = workspacesList.join('\n');
+        document.getElementById('dirModalOverlay').classList.add('show');
+    }
+
+    function closeDirModal() {
+        document.getElementById('dirModalOverlay').classList.remove('show');
+    }
+
+    function saveDirectories() {
+        const text = document.getElementById('dirTextarea').value;
+        workspacesList = text.split('\n').map(d => d.trim()).filter(d => d.length > 0);
+        renderDirectories();
+        closeDirModal();
+    }
+
+    window.addEventListener('DOMContentLoaded', renderDirectories);
+
+    let currentExecutionId = null;
+    let eventSource = null;
+
+    function startNewSession() {
+        currentExecutionId = null;
+        document.getElementById('resultHeader').className = 'result-header';
+        document.getElementById('resultHeader').textContent = 'Status';
+        document.getElementById('resultBody').textContent = 'Session reset. Waiting for a new task...';
+    }
+
+    async function executeTask() {
+        const promptInput = document.getElementById('promptInput').value.trim();
+        if (!promptInput) return;
+
+        const payloadText = workspacesList.length > 0
+            ? `[TARGET WORKSPACE DIRECTORIES]\n${workspacesList.join('\n')}\n\n[TASK]\n${promptInput}`
+            : promptInput;
+
+        document.getElementById('promptInput').disabled = true;
+        document.getElementById('btnSend').disabled = true;
+        document.getElementById('btnNewSession').disabled = true;
+        document.getElementById('btnEditDirs').disabled = true;
+        document.getElementById('btnStop').style.display = 'block';
+
+        const resultCard = document.getElementById('resultCard');
+        const resultHeader = document.getElementById('resultHeader');
+        const resultBody = document.getElementById('resultBody');
+
+        resultCard.style.display = 'block';
+        resultHeader.className = 'result-header loading';
+        resultHeader.innerHTML = '<span style="display:inline-block;width:12px;height:12px;border:2px solid rgba(255,255,255,0.3);border-radius:50%;border-top-color:#fff;animation:spin 1s linear infinite;"></span> Agent running...';
+
+        const payload = { prompt: payloadText };
+        if (currentExecutionId) payload.executionId = currentExecutionId;
+
+        resultBody.textContent += "\nConnecting to SSE stream...\n";
+
+        try {
+            const response = await fetch('/api/agent/execute', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            const data = await response.json();
+            if (!response.ok) {
+                throw new Error(data.error || 'Failed to start execution.');
+            }
+
+            currentExecutionId = data.executionId;
+            eventSource = new EventSource(`/api/agent/stream/${currentExecutionId}`);
+
+            eventSource.onmessage = function(event) {
+                const msg = event.data;
+                if (msg.startsWith("[DONE]")) {
+                    resultHeader.className = 'result-header success';
+                    resultHeader.textContent = 'Execution Completed';
+                    resultBody.textContent += `\n\nResult:\n${msg.replace("[DONE]", "").trim()}`;
+                    finishSession();
+                } else if (msg.startsWith("[ERROR]")) {
+                    resultHeader.className = 'result-header error';
+                    resultHeader.textContent = 'Execution Failed';
+                    resultBody.textContent += `\n\nError: ${msg.replace("[ERROR]", "").trim()}`;
+                    finishSession();
+                } else {
+                    resultBody.textContent += `\n> ${msg}`;
+                }
+                resultBody.scrollTop = resultBody.scrollHeight;
+            };
+        } catch (error) {
+            resultHeader.className = 'result-header error';
+            resultHeader.textContent = 'Critical Error';
+            resultBody.textContent += `\n\n${error.message}`;
+            finishSession();
+        }
+    }
+
+    function finishSession() {
+        if (eventSource) eventSource.close();
+        document.getElementById('promptInput').disabled = false;
+        document.getElementById('btnSend').disabled = false;
+        document.getElementById('btnNewSession').disabled = false;
+        document.getElementById('btnEditDirs').disabled = false;
+        document.getElementById('btnStop').style.display = 'none';
+        document.getElementById('promptInput').value = '';
+    }
+
+    async function stopTask() {
+        if (!currentExecutionId) return;
+        try {
+            if (eventSource) eventSource.close();
+            await fetch(`/api/agent/stop?sessionId=${encodeURIComponent(currentExecutionId)}`, { method: 'POST' });
+        } finally {
+            finishSession();
+        }
+    }
+</script>
+</body>
+</html>

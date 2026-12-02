@@ -1,0 +1,17 @@
+services:
+  spring-coding-agent:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: spring-coding-agent
+    ports:
+      - "${SERVER_PORT:-8080}:8080"
+    env_file:
+      - .env
+    environment:
+      AGENT_ALLOWED_PATHS: /app/workspace
+      AGENT_MEMORY_DIR: /app/agent_workspace_states
+    volumes:
+      - ./workspace:/app/workspace
+      - ./agent_workspace_states:/app/agent_workspace_states
+    restart: unless-stopped
