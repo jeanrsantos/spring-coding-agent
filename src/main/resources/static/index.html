@@ -3,239 +3,663 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Spring Coding Agent — Terminal</title>
+    <title>Spring Coding Agent</title>
     <style>
         :root {
-            --bg-dark: #1e2128;
-            --bg-panel: #282c34;
-            --text-main: #abb2bf;
-            --text-title: #ffffff;
-            --accent-blue: #4d78cc;
-            --accent-hover: #3b5fa3;
-            --success: #98c379;
-            --error: #e06c75;
-            --warning: #d19a66;
-            --border: #3e4451;
-            --btn-neutral: #4b5263;
+            --bg-canvas: #0f1117;
+            --bg-surface: #161922;
+            --bg-elevated: #1c202c;
+            --bg-input: #12151e;
+            --border-subtle: rgba(255, 255, 255, 0.08);
+            --border-strong: rgba(255, 255, 255, 0.14);
+            --text-primary: #eef2f8;
+            --text-secondary: #98a2b3;
+            --text-muted: #667085;
+            --accent: #5b8def;
+            --accent-hover: #4779e0;
+            --accent-soft: rgba(91, 141, 239, 0.12);
+            --success: #4ade80;
+            --success-soft: rgba(74, 222, 128, 0.12);
+            --error: #f87171;
+            --error-soft: rgba(248, 113, 113, 0.12);
+            --warning: #fbbf24;
+            --warning-soft: rgba(251, 191, 36, 0.12);
+            --radius-lg: 16px;
+            --radius-md: 10px;
+            --radius-sm: 8px;
         }
 
+        * { box-sizing: border-box; }
+
         body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-            background-color: var(--bg-dark);
-            color: var(--text-main);
             margin: 0;
+            min-height: 100vh;
+            background: radial-gradient(circle at 50% -10%, rgba(91, 141, 239, 0.09), transparent 55%), var(--bg-canvas);
+            color: var(--text-primary);
+            font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif;
+            -webkit-font-smoothing: antialiased;
             display: flex;
             flex-direction: column;
             align-items: center;
-            overflow-x: hidden;
+            padding: 28px 18px 48px;
         }
 
-        .terminal-container {
-            background-color: var(--bg-panel);
+        .app-shell {
             width: 100%;
-            max-width: 820px;
-            border-radius: 12px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
-            padding: 30px;
-            border: 1px solid var(--border);
-            margin-top: 40px;
-            margin-bottom: 24px;
-            box-sizing: border-box;
+            max-width: 880px;
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
         }
 
-        .header { display: flex; align-items: center; margin-bottom: 12px; }
-        .header h1 { color: var(--text-title); font-size: 24px; margin: 0; display: flex; align-items: center; gap: 10px; }
-        .header h1::before { content: "✦"; color: var(--accent-blue); }
-        p.subtitle { font-size: 14px; margin-bottom: 24px; color: #8a93a5; }
-
-        .input-group { display: flex; flex-direction: column; gap: 15px; margin-bottom: 24px; }
-        input[type="text"], textarea {
-            background-color: var(--bg-dark);
-            border: 1px solid var(--border);
-            color: var(--text-title);
-            padding: 15px;
-            border-radius: 8px;
-            font-family: inherit;
-            font-size: 14px;
-            width: 100%;
-            box-sizing: border-box;
+        /* Top Header */
+        .topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
         }
-        textarea { resize: vertical; min-height: 110px; }
-        input[type="text"]:focus, textarea:focus { outline: none; border-color: var(--accent-blue); }
 
-        .action-btn {
-            background: none;
-            border: 1px solid var(--border);
-            padding: 6px 12px;
-            border-radius: 6px;
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .brand-mark {
+            width: 34px;
+            height: 34px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, rgba(91, 141, 239, 0.24), rgba(139, 92, 246, 0.18));
+            border: 1px solid rgba(91, 141, 239, 0.3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #93b7ff;
+        }
+
+        .brand-text h1 {
+            margin: 0;
+            font-size: 17px;
+            font-weight: 600;
+            letter-spacing: -0.01em;
+            color: var(--text-primary);
+        }
+
+        .brand-text p {
+            margin: 2px 0 0;
             font-size: 12px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.2s ease;
-            color: var(--accent-blue);
-            border-color: var(--accent-blue);
-            background: rgba(77, 120, 204, 0.1);
+            color: var(--text-muted);
         }
 
-        .button-group { display: flex; justify-content: flex-end; align-items: center; gap: 12px; flex-wrap: wrap; }
-        .voice-controls { display: flex; align-items: center; gap: 8px; margin-right: auto; }
-        .voice-select {
-            background-color: var(--bg-dark);
-            border: 1px solid var(--border);
-            color: var(--text-title);
-            padding: 10px 10px;
-            border-radius: 6px;
-            font-size: 13px;
+        .topbar-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .session-pill {
+            display: none;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 10px;
+            border-radius: 999px;
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 11px;
+            color: var(--text-secondary);
             cursor: pointer;
+            transition: border-color 0.15s, color 0.15s;
         }
-        .budget-control { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #8a93a5; }
-        .budget-input {
-            width: 64px;
-            background-color: var(--bg-dark);
-            border: 1px solid var(--border);
-            color: var(--text-title);
-            padding: 9px 8px;
+        .session-pill.show { display: inline-flex; }
+        .session-pill:hover { border-color: var(--border-strong); color: var(--text-primary); }
+
+        .ghost-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 7px 12px;
+            border-radius: var(--radius-sm);
+            background: transparent;
+            border: 1px solid var(--border-subtle);
+            color: var(--text-secondary);
+            font-size: 12.5px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .ghost-btn:hover:not(:disabled) {
+            background: var(--bg-elevated);
+            border-color: var(--border-strong);
+            color: var(--text-primary);
+        }
+        .ghost-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+        /* Workspace Scope Strip */
+        .scope-strip {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 10px 14px;
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-md);
+            flex-wrap: wrap;
+        }
+
+        .scope-left {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            min-width: 0;
+        }
+
+        .scope-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 12px;
+            font-weight: 500;
+            color: var(--text-muted);
+        }
+
+        .dir-chips {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .dir-chip {
+            padding: 3px 9px;
             border-radius: 6px;
-            font-size: 13px;
-            text-align: center;
+            background: var(--bg-elevated);
+            border: 1px solid var(--border-subtle);
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 12px;
+            color: #c8d3e6;
+            max-width: 420px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
         }
-        .btn-voice { background-color: #2c313a; border: 1px solid var(--border); color: var(--text-title); }
-        .btn-voice:hover { background-color: #383e4a; }
-        .btn-voice.recording { background-color: var(--error); color: #ffffff; border-color: var(--error); animation: pulse 1.2s infinite; }
-        .voice-status { font-size: 12px; color: #8a93a5; }
-        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.7; } }
-        button.agent-btn {
-            background-color: var(--accent-blue);
-            color: white;
+
+        .dir-empty {
+            font-size: 12px;
+            color: var(--text-muted);
+            font-style: italic;
+        }
+
+        /* Unified Composer Card */
+        .composer {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-lg);
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+            transition: border-color 0.2s ease, box-shadow 0.2s ease;
+            overflow: hidden;
+        }
+
+        .composer:focus-within {
+            border-color: rgba(91, 141, 239, 0.45);
+            box-shadow: 0 12px 36px rgba(0, 0, 0, 0.42), 0 0 0 3px rgba(91, 141, 239, 0.08);
+        }
+
+        .composer textarea {
+            width: 100%;
+            min-height: 118px;
+            max-height: 320px;
+            resize: vertical;
+            background: transparent;
             border: none;
-            padding: 12px 22px;
-            border-radius: 6px;
+            color: var(--text-primary);
+            padding: 18px 20px 12px;
+            font-family: inherit;
+            font-size: 14.5px;
+            line-height: 1.55;
+            outline: none;
+        }
+
+        .composer textarea::placeholder { color: var(--text-muted); }
+
+        .composer-toolbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 10px 14px;
+            border-top: 1px solid var(--border-subtle);
+            background: rgba(255, 255, 255, 0.015);
+            flex-wrap: wrap;
+        }
+
+        .toolbar-left, .toolbar-right {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .icon-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 7px 11px;
+            border-radius: var(--radius-sm);
+            background: var(--bg-elevated);
+            border: 1px solid var(--border-subtle);
+            color: var(--text-secondary);
+            font-size: 12.5px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .icon-btn:hover:not(:disabled) {
+            color: var(--text-primary);
+            border-color: var(--border-strong);
+        }
+
+        .icon-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+        .icon-btn.recording {
+            background: var(--error-soft);
+            border-color: rgba(248, 113, 113, 0.45);
+            color: var(--error);
+            animation: pulse 1.3s ease-in-out infinite;
+        }
+
+        .select-pill {
+            background: var(--bg-elevated);
+            border: 1px solid var(--border-subtle);
+            color: var(--text-secondary);
+            padding: 7px 8px;
+            border-radius: var(--radius-sm);
+            font-size: 12px;
+            font-weight: 500;
+            cursor: pointer;
+            outline: none;
+        }
+        .select-pill:hover:not(:disabled) { border-color: var(--border-strong); color: var(--text-primary); }
+
+        .voice-status {
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        .budget-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 8px 4px 10px;
+            border-radius: var(--radius-sm);
+            background: var(--bg-elevated);
+            border: 1px solid var(--border-subtle);
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+
+        .budget-pill input {
+            width: 44px;
+            background: var(--bg-input);
+            border: 1px solid var(--border-subtle);
+            color: var(--text-primary);
+            border-radius: 5px;
+            padding: 3px 4px;
+            font-size: 12px;
+            text-align: center;
+            outline: none;
+        }
+        .budget-pill input:focus { border-color: var(--accent); }
+
+        .primary-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 8px 16px;
+            border-radius: var(--radius-sm);
+            border: none;
+            background: var(--accent);
+            color: #ffffff;
+            font-size: 13px;
             font-weight: 600;
             cursor: pointer;
-            transition: background-color 0.2s;
-            font-size: 14px;
+            transition: background-color 0.15s ease, transform 0.1s ease;
         }
-        button.agent-btn:hover { background-color: var(--accent-hover); }
-        button.agent-btn:disabled { background-color: #4b5263; cursor: not-allowed; }
-        .btn-stop { background-color: var(--warning); color: #282c34; display: none; }
+        .primary-btn:hover:not(:disabled) { background: var(--accent-hover); }
+        .primary-btn:active:not(:disabled) { transform: translateY(1px); }
+        .primary-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
-        .result-card { background-color: var(--bg-dark); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; display: none; margin-top: 20px; }
-        .result-header { padding: 10px 15px; font-size: 13px; font-weight: bold; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--border); }
-        .result-header.success { color: var(--success); }
-        .result-header.error { color: var(--error); }
-        .result-header.loading { color: var(--accent-blue); }
+        .kbd-hint {
+            font-size: 10.5px;
+            font-weight: 500;
+            opacity: 0.78;
+            padding: 1px 5px;
+            border-radius: 4px;
+            background: rgba(255, 255, 255, 0.14);
+        }
+
+        .stop-btn {
+            display: none;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 13px;
+            border-radius: var(--radius-sm);
+            background: var(--warning-soft);
+            border: 1px solid rgba(251, 191, 36, 0.35);
+            color: var(--warning);
+            font-size: 12.5px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .stop-btn.show { display: inline-flex; }
+
+        /* Output Card */
+        .output-card {
+            display: none;
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-lg);
+            overflow: hidden;
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.3);
+        }
+        .output-card.show { display: block; }
+
+        .output-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 11px 16px;
+            border-bottom: 1px solid var(--border-subtle);
+            background: rgba(255, 255, 255, 0.015);
+        }
+
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12.5px;
+            font-weight: 600;
+            color: var(--text-secondary);
+        }
+        .status-badge.loading { color: #93b7ff; }
+        .status-badge.success { color: var(--success); }
+        .status-badge.error { color: var(--error); }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: currentColor;
+        }
+        .status-badge.loading .status-dot {
+            animation: pulse 1s ease-in-out infinite;
+        }
+
         .metrics-bar {
             display: none;
             flex-wrap: wrap;
-            gap: 12px;
-            padding: 8px 15px;
-            background-color: #21252b;
-            border-bottom: 1px solid var(--border);
-            font-size: 12px;
-            font-family: 'Courier New', Courier, monospace;
-            color: #9da5b4;
+            gap: 8px;
+            padding: 10px 16px;
+            background: var(--bg-input);
+            border-bottom: 1px solid var(--border-subtle);
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 11.5px;
         }
         .metrics-bar.show { display: flex; }
-        .metric-pill { background: #2c313a; border: 1px solid #3e4451; padding: 3px 8px; border-radius: 4px; color: #d7dae0; }
-        .metric-pill.warn { border-color: var(--warning); color: var(--warning); }
-        .result-body { padding: 20px; font-family: 'Courier New', Courier, monospace; font-size: 14px; white-space: pre-wrap; line-height: 1.5; color: var(--text-title); max-height: 420px; overflow-y: auto; scroll-behavior: smooth; }
 
-        .dir-display { background: var(--bg-dark); border: 1px solid var(--border); padding: 12px; border-radius: 8px; min-height: 44px; display: flex; flex-direction: column; gap: 8px; }
-        .dir-tag { background: #2c313a; border: 1px solid #4b5363; padding: 8px 12px; border-radius: 4px; font-family: 'Courier New', monospace; font-size: 12px; color: #d7dae0; word-break: break-all; }
-        .dir-empty { color: #5c6370; font-size: 13px; font-style: italic; }
+        .metric-chip {
+            padding: 3px 9px;
+            border-radius: 999px;
+            background: var(--bg-elevated);
+            border: 1px solid var(--border-subtle);
+            color: var(--text-secondary);
+        }
+        .metric-chip strong { color: var(--text-primary); font-weight: 600; }
+        .metric-chip.warn {
+            background: var(--warning-soft);
+            border-color: rgba(251, 191, 36, 0.32);
+            color: var(--warning);
+        }
 
-        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); backdrop-filter: blur(3px); z-index: 2000; display: none; align-items: center; justify-content: center; }
+        .output-body {
+            padding: 18px 20px;
+            max-height: 480px;
+            overflow-y: auto;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 13px;
+            line-height: 1.6;
+            color: #d6deeb;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+
+        .log-line { color: var(--text-muted); display: block; margin-bottom: 3px; }
+        .log-line.sandbox { color: var(--warning); }
+        .final-response {
+            margin-top: 14px;
+            padding-top: 14px;
+            border-top: 1px solid var(--border-subtle);
+            font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif;
+            font-size: 14px;
+            line-height: 1.65;
+            color: var(--text-primary);
+            white-space: pre-wrap;
+        }
+        .error-response {
+            margin-top: 12px;
+            padding: 12px 14px;
+            border-radius: var(--radius-sm);
+            background: var(--error-soft);
+            border: 1px solid rgba(248, 113, 113, 0.3);
+            color: #fca5a5;
+        }
+
+        /* Modal */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(8, 10, 15, 0.72);
+            backdrop-filter: blur(5px);
+            z-index: 2000;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
         .modal-overlay.show { display: flex; }
-        .modal { background: var(--bg-panel); border: 1px solid var(--border); border-radius: 10px; width: 90%; max-width: 600px; display: flex; flex-direction: column; box-shadow: 0 15px 40px rgba(0,0,0,0.6); }
-        .modal-header { padding: 15px 20px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
-        .modal-header h3 { margin: 0; font-size: 16px; color: var(--text-title); }
-        .modal-close { background: none; border: none; color: var(--text-main); font-size: 24px; cursor: pointer; }
-        .modal-body { padding: 20px; }
-        .modal-footer { padding: 15px 20px; border-top: 1px solid var(--border); display: flex; justify-content: flex-end; gap: 10px; }
 
-        @keyframes spin { to { transform: rotate(360deg); } }
+        .modal {
+            width: 100%;
+            max-width: 560px;
+            background: var(--bg-surface);
+            border: 1px solid var(--border-strong);
+            border-radius: var(--radius-lg);
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+            overflow: hidden;
+        }
+
+        .modal-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border-subtle);
+        }
+        .modal-header h3 { margin: 0; font-size: 15px; font-weight: 600; }
+
+        .modal-body { padding: 18px 20px; }
+        .modal-body p { margin: 0 0 12px; font-size: 13px; color: var(--text-secondary); }
+        .modal-body textarea {
+            width: 100%;
+            background: var(--bg-input);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-sm);
+            color: var(--text-primary);
+            padding: 12px;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 13px;
+            outline: none;
+            resize: vertical;
+        }
+        .modal-body textarea:focus { border-color: var(--accent); }
+
+        .modal-footer {
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+            padding: 14px 20px;
+            border-top: 1px solid var(--border-subtle);
+        }
+
+        svg.ico { width: 15px; height: 15px; flex-shrink: 0; }
+
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+
+        ::-webkit-scrollbar { width: 7px; height: 7px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.14); border-radius: 999px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.24); }
     </style>
 </head>
 <body>
 
-<div class="terminal-container">
-    <div class="header">
-        <h1>Spring Coding Agent</h1>
-    </div>
-    <p class="subtitle">Describe an engineering task. All file and build operations are strictly enforced by the configured workspace sandbox.</p>
-
-    <div class="input-group">
-        <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: -5px;">
-            <label style="font-size: 13px; font-weight: 600; color: var(--text-title);">Target Workspace Directories:</label>
-            <button class="action-btn" id="btnEditDirs" onclick="openDirModal()">Edit Directories</button>
+<div class="app-shell">
+    <header class="topbar">
+        <div class="brand">
+            <div class="brand-mark">
+                <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z"/>
+                </svg>
+            </div>
+            <div class="brand-text">
+                <h1>Spring Coding Agent</h1>
+                <p>Sandboxed autonomous engineering workspace</p>
+            </div>
         </div>
 
-        <div id="dirDisplayList" class="dir-display"></div>
+        <div class="topbar-actions">
+            <button id="sessionPill" class="session-pill" type="button" onclick="copySessionId()" title="Click to copy current session ID">
+                <svg class="ico" style="width:12px;height:12px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span id="sessionPillText"></span>
+            </button>
+            <button id="btnNewSession" class="ghost-btn" type="button" onclick="startNewSession()">
+                <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+                New Session
+            </button>
+        </div>
+    </header>
 
-        <textarea id="promptInput" placeholder="e.g., List workspace files and propose a clean refactoring plan for..."></textarea>
+    <section class="scope-strip">
+        <div class="scope-left">
+            <span class="scope-label">
+                <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/></svg>
+                Workspace
+            </span>
+            <div id="dirDisplayList" class="dir-chips"></div>
+        </div>
+        <button id="btnEditDirs" class="ghost-btn" type="button" onclick="openDirModal()">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+            Edit
+        </button>
+    </section>
 
-        <div class="button-group">
-            <div class="voice-controls">
-                <button id="btnVoice" class="agent-btn btn-voice" type="button" onclick="toggleVoiceInput()">🎙️ Voice</button>
-                <select id="voiceLang" class="voice-select" title="Speech recognition language">
-                    <option value="en-US">EN-US</option>
+    <section class="composer">
+        <textarea id="promptInput" placeholder="Ask the agent to inspect, refactor, or build inside your workspace..."></textarea>
+        <div class="composer-toolbar">
+            <div class="toolbar-left">
+                <button id="btnVoice" class="icon-btn" type="button" onclick="toggleVoiceInput()" title="Dictate prompt using microphone">
+                    <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+                    <span id="voiceBtnLabel">Voice</span>
+                </button>
+                <select id="voiceLang" class="select-pill" title="Speech recognition language">
+                    <option value="en-US">EN</option>
                     <option value="pt-BR">PT-BR</option>
                 </select>
                 <span id="voiceStatus" class="voice-status"></span>
             </div>
-            <label class="budget-control" title="Maximum tool calls allowed for this task (1-100)">
-                Max Calls:
-                <input id="maxToolCallsInput" class="budget-input" type="number" min="1" max="100" value="25" />
-            </label>
-            <button id="btnStop" class="agent-btn btn-stop" onclick="stopTask()">Stop Execution</button>
-            <button id="btnNewSession" class="agent-btn" style="background-color: var(--btn-neutral);" onclick="startNewSession()">New Session</button>
-            <button id="btnSend" class="agent-btn" onclick="executeTask()">Run Task</button>
-        </div>
-    </div>
 
-    <div class="result-card" id="resultCard">
-        <div class="result-header" id="resultHeader">Status</div>
+            <div class="toolbar-right">
+                <label class="budget-pill" title="Maximum tool calls allowed for this execution (1-100)">
+                    <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="2" y1="14" x2="6" y2="14"/><line x1="10" y1="8" x2="14" y2="8"/><line x1="18" y1="16" x2="22" y2="16"/></svg>
+                    Max calls
+                    <input id="maxToolCallsInput" type="number" min="1" max="100" value="25" />
+                </label>
+
+                <button id="btnStop" class="stop-btn" type="button" onclick="stopTask()">
+                    <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+                    Stop
+                </button>
+
+                <button id="btnSend" class="primary-btn" type="button" onclick="executeTask()">
+                    <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
+                    Run
+                    <span class="kbd-hint">Ctrl↵</span>
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <section class="output-card" id="resultCard">
+        <div class="output-header">
+            <div class="status-badge" id="resultHeader">
+                <span class="status-dot"></span>
+                <span id="statusText">Idle</span>
+            </div>
+            <button id="btnCopyOutput" class="ghost-btn" type="button" onclick="copyOutput()" style="padding:5px 10px;font-size:12px;">
+                <svg class="ico" style="width:13px;height:13px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                Copy
+            </button>
+        </div>
         <div class="metrics-bar" id="metricsBar"></div>
-        <div class="result-body" id="resultBody">Waiting for execution...</div>
-    </div>
+        <div class="output-body" id="resultBody"></div>
+    </section>
 </div>
 
-<div class="modal-overlay" id="dirModalOverlay">
+<div class="modal-overlay" id="dirModalOverlay" onclick="if (event.target === this) closeDirModal()">
     <div class="modal">
         <div class="modal-header">
-            <h3>Configure Target Directories</h3>
-            <button class="modal-close" onclick="closeDirModal()">&times;</button>
+            <h3>Target Workspace Directories</h3>
+            <button class="ghost-btn" style="padding:4px 8px" type="button" onclick="closeDirModal()">
+                <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
         </div>
         <div class="modal-body">
-            <p style="font-size: 13px; color: #8a93a5; margin-top: 0; margin-bottom: 12px;">
-                Enter sandbox-authorized directory paths (<strong>one directory per line</strong>).
-            </p>
-            <textarea id="dirTextarea" rows="6" placeholder="workspace" style="font-family: 'Courier New', monospace; font-size: 13px;"></textarea>
+            <p>Enter sandbox-authorized directory paths (<strong>one directory per line</strong>).</p>
+            <textarea id="dirTextarea" rows="5" placeholder="workspace"></textarea>
         </div>
         <div class="modal-footer">
-            <button class="agent-btn" style="background-color: var(--btn-neutral);" onclick="closeDirModal()">Cancel</button>
-            <button class="agent-btn" onclick="saveDirectories()">Save</button>
+            <button class="ghost-btn" type="button" onclick="closeDirModal()">Cancel</button>
+            <button class="primary-btn" type="button" onclick="saveDirectories()">Save</button>
         </div>
     </div>
 </div>
 
 <script>
     let workspacesList = ["workspace"];
+    let currentExecutionId = null;
+    let eventSource = null;
+    let lastFinalText = "";
 
     function renderDirectories() {
         const display = document.getElementById('dirDisplayList');
         display.innerHTML = '';
 
         if (workspacesList.length === 0) {
-            display.innerHTML = '<span class="dir-empty">No directories specified. The agent will use the default sandbox scope.</span>';
+            display.innerHTML = '<span class="dir-empty">Default sandbox scope</span>';
             return;
         }
 
         workspacesList.forEach(dir => {
-            const div = document.createElement('div');
-            div.className = 'dir-tag';
-            div.textContent = dir;
-            display.appendChild(div);
+            const chip = document.createElement('span');
+            chip.className = 'dir-chip';
+            chip.textContent = dir;
+            chip.title = dir;
+            display.appendChild(chip);
         });
     }
 
@@ -255,11 +679,6 @@
         closeDirModal();
     }
 
-    window.addEventListener('DOMContentLoaded', () => {
-        renderDirectories();
-        initVoiceInput();
-    });
-
     // --- VOICE INPUT (WEB SPEECH API) ---
     let recognition = null;
     let isRecording = false;
@@ -273,7 +692,6 @@
         if (!SpeechRecognition) {
             btnVoice.disabled = true;
             btnVoice.title = 'Web Speech API is not supported in this browser';
-            voiceStatus.textContent = 'Voice unavailable in this browser';
             return;
         }
 
@@ -285,8 +703,8 @@
             isRecording = true;
             basePromptText = document.getElementById('promptInput').value.trim();
             btnVoice.classList.add('recording');
-            btnVoice.textContent = '⏹️ Stop Voice';
-            voiceStatus.textContent = 'Listening...';
+            document.getElementById('voiceBtnLabel').textContent = 'Listening';
+            voiceStatus.textContent = 'Speak now...';
         };
 
         recognition.onresult = (event) => {
@@ -299,15 +717,15 @@
         };
 
         recognition.onerror = (event) => {
-            voiceStatus.textContent = `Voice error: ${event.error}`;
+            voiceStatus.textContent = `Mic: ${event.error}`;
             stopVoiceInput();
         };
 
         recognition.onend = () => {
             isRecording = false;
             btnVoice.classList.remove('recording');
-            btnVoice.textContent = '🎙️ Voice';
-            if (voiceStatus.textContent === 'Listening...') {
+            document.getElementById('voiceBtnLabel').textContent = 'Voice';
+            if (voiceStatus.textContent === 'Speak now...') {
                 voiceStatus.textContent = '';
             }
         };
@@ -330,14 +748,85 @@
         }
     }
 
-    let currentExecutionId = null;
-    let eventSource = null;
+    function updateSessionPill(id) {
+        const pill = document.getElementById('sessionPill');
+        const text = document.getElementById('sessionPillText');
+        if (id) {
+            text.textContent = id;
+            pill.classList.add('show');
+        } else {
+            text.textContent = '';
+            pill.classList.remove('show');
+        }
+    }
+
+    async function copySessionId() {
+        if (!currentExecutionId) return;
+        await navigator.clipboard.writeText(currentExecutionId);
+        const text = document.getElementById('sessionPillText');
+        const prev = text.textContent;
+        text.textContent = 'Copied!';
+        setTimeout(() => { text.textContent = prev; }, 1200);
+    }
+
+    async function copyOutput() {
+        const content = lastFinalText || document.getElementById('resultBody').textContent;
+        if (!content) return;
+        await navigator.clipboard.writeText(content);
+        const btn = document.getElementById('btnCopyOutput');
+        const prev = btn.innerHTML;
+        btn.textContent = 'Copied';
+        setTimeout(() => { btn.innerHTML = prev; }, 1200);
+    }
 
     function startNewSession() {
         currentExecutionId = null;
-        document.getElementById('resultHeader').className = 'result-header';
-        document.getElementById('resultHeader').textContent = 'Status';
-        document.getElementById('resultBody').textContent = 'Session reset. Waiting for a new task...';
+        lastFinalText = '';
+        updateSessionPill(null);
+        document.getElementById('resultCard').classList.remove('show');
+        document.getElementById('metricsBar').classList.remove('show');
+        document.getElementById('metricsBar').innerHTML = '';
+        document.getElementById('resultBody').innerHTML = '';
+    }
+
+    function setStatus(state, label) {
+        const header = document.getElementById('resultHeader');
+        header.className = 'status-badge ' + state;
+        document.getElementById('statusText').textContent = label;
+    }
+
+    function appendLogLine(text) {
+        const body = document.getElementById('resultBody');
+        const shouldAutoScroll = body.scrollHeight - body.clientHeight <= body.scrollTop + 60;
+        const line = document.createElement('span');
+        line.className = 'log-line' + (text.includes('Sandbox') || text.includes('FinOps') ? ' sandbox' : '');
+        line.textContent = '› ' + text;
+        body.appendChild(line);
+        if (shouldAutoScroll) body.scrollTop = body.scrollHeight;
+    }
+
+    function renderMetrics(rawJson) {
+        try {
+            const m = JSON.parse(rawJson);
+            const bar = document.getElementById('metricsBar');
+            const seconds = (m.durationMs / 1000).toFixed(2);
+            const cost = Number(m.estimatedCostUsd || 0).toFixed(6);
+            let html = ''
+                + `<span class="metric-chip">Latency <strong>${seconds}s</strong></span>`
+                + `<span class="metric-chip">Calls <strong>${m.toolCalls}</strong></span>`
+                + `<span class="metric-chip">Tokens <strong>${m.inputTokens}</strong> in / <strong>${m.outputTokens}</strong> out</span>`
+                + `<span class="metric-chip">Est. Cost <strong>$${cost}</strong></span>`;
+            if (m.truncatedResponses > 0) {
+                html += `<span class="metric-chip warn">Truncated: ${m.truncatedResponses}</span>`;
+            }
+            if (m.budgetExceeded) {
+                html += `<span class="metric-chip warn">Budget Limit Reached</span>`;
+            }
+            bar.innerHTML = html;
+            bar.classList.add('show');
+        } catch (e) {
+            console.warn('Failed to parse metrics event', e);
+        }
     }
 
     async function executeTask() {
@@ -349,31 +838,27 @@
             ? `[TARGET WORKSPACE DIRECTORIES]\n${workspacesList.join('\n')}\n\n[TASK]\n${promptInput}`
             : promptInput;
 
-        document.getElementById('promptInput').disabled = true;
-        document.getElementById('btnSend').disabled = true;
-        document.getElementById('btnNewSession').disabled = true;
-        document.getElementById('btnEditDirs').disabled = true;
-        document.getElementById('btnVoice').disabled = true;
-        document.getElementById('voiceLang').disabled = true;
-        document.getElementById('btnStop').style.display = 'block';
+        setControlsDisabled(true);
+        document.getElementById('btnStop').classList.add('show');
 
         const resultCard = document.getElementById('resultCard');
-        const resultHeader = document.getElementById('resultHeader');
+        const metricsBar = document.getElementById('metricsBar');
         const resultBody = document.getElementById('resultBody');
 
-        resultCard.style.display = 'block';
-        const metricsBar = document.getElementById('metricsBar');
+        resultCard.classList.add('show');
         metricsBar.classList.remove('show');
         metricsBar.innerHTML = '';
-        resultHeader.className = 'result-header loading';
-        resultHeader.innerHTML = '<span style="display:inline-block;width:12px;height:12px;border:2px solid rgba(255,255,255,0.3);border-radius:50%;border-top-color:#fff;animation:spin 1s linear infinite;"></span> Agent running...';
+        if (!currentExecutionId) {
+            resultBody.innerHTML = '';
+        }
+        setStatus('loading', 'Agent running...');
 
         const payload = { prompt: payloadText };
         if (currentExecutionId) payload.executionId = currentExecutionId;
         const maxCallsVal = parseInt(document.getElementById('maxToolCallsInput').value, 10);
         if (!isNaN(maxCallsVal) && maxCallsVal >= 1) payload.maxToolCalls = maxCallsVal;
 
-        resultBody.textContent += "\nConnecting to SSE stream...\n";
+        appendLogLine('Connecting to SSE stream...');
 
         try {
             const response = await fetch('/api/agent/execute', {
@@ -388,6 +873,7 @@
             }
 
             currentExecutionId = data.executionId;
+            updateSessionPill(currentExecutionId);
             eventSource = new EventSource(`/api/agent/stream/${currentExecutionId}`);
 
             eventSource.onmessage = function(event) {
@@ -395,62 +881,52 @@
                 if (msg.startsWith("[METRICS]")) {
                     renderMetrics(msg.replace("[METRICS]", "").trim());
                 } else if (msg.startsWith("[DONE]")) {
-                    resultHeader.className = 'result-header success';
-                    resultHeader.textContent = 'Execution Completed';
-                    resultBody.textContent += `\n\nResult:\n${msg.replace("[DONE]", "").trim()}`;
+                    setStatus('success', 'Completed');
+                    lastFinalText = msg.replace("[DONE]", "").trim();
+                    const block = document.createElement('div');
+                    block.className = 'final-response';
+                    block.textContent = lastFinalText;
+                    resultBody.appendChild(block);
+                    resultBody.scrollTop = resultBody.scrollHeight;
                     finishSession();
                 } else if (msg.startsWith("[ERROR]")) {
-                    resultHeader.className = 'result-header error';
-                    resultHeader.textContent = 'Execution Failed';
-                    resultBody.textContent += `\n\nError: ${msg.replace("[ERROR]", "").trim()}`;
+                    setStatus('error', 'Failed');
+                    const block = document.createElement('div');
+                    block.className = 'error-response';
+                    block.textContent = msg.replace("[ERROR]", "").trim();
+                    resultBody.appendChild(block);
+                    resultBody.scrollTop = resultBody.scrollHeight;
                     finishSession();
                 } else {
-                    resultBody.textContent += `\n> ${msg}`;
+                    appendLogLine(msg);
                 }
-                resultBody.scrollTop = resultBody.scrollHeight;
             };
         } catch (error) {
-            resultHeader.className = 'result-header error';
-            resultHeader.textContent = 'Critical Error';
-            resultBody.textContent += `\n\n${error.message}`;
+            setStatus('error', 'Error');
+            const block = document.createElement('div');
+            block.className = 'error-response';
+            block.textContent = error.message;
+            resultBody.appendChild(block);
             finishSession();
         }
     }
 
-    function renderMetrics(rawJson) {
-        try {
-            const m = JSON.parse(rawJson);
-            const bar = document.getElementById('metricsBar');
-            const seconds = (m.durationMs / 1000).toFixed(2);
-            const cost = Number(m.estimatedCostUsd || 0).toFixed(6);
-            let html = ''
-                + `<span class="metric-pill">Latency: ${seconds}s</span>`
-                + `<span class="metric-pill">Tool Calls: ${m.toolCalls}</span>`
-                + `<span class="metric-pill">Tokens: ${m.inputTokens} in / ${m.outputTokens} out (${m.totalTokens} total)</span>`
-                + `<span class="metric-pill">Est. Cost: $${cost}</span>`;
-            if (m.truncatedResponses > 0) {
-                html += `<span class="metric-pill warn">Truncated: ${m.truncatedResponses}</span>`;
-            }
-            if (m.budgetExceeded) {
-                html += `<span class="metric-pill warn">Budget Limit Reached</span>`;
-            }
-            bar.innerHTML = html;
-            bar.classList.add('show');
-        } catch (e) {
-            console.warn('Failed to parse metrics event', e);
-        }
+    function setControlsDisabled(disabled) {
+        document.getElementById('promptInput').disabled = disabled;
+        document.getElementById('btnSend').disabled = disabled;
+        document.getElementById('btnNewSession').disabled = disabled;
+        document.getElementById('btnEditDirs').disabled = disabled;
+        document.getElementById('voiceLang').disabled = disabled;
+        document.getElementById('maxToolCallsInput').disabled = disabled;
+        if (recognition) document.getElementById('btnVoice').disabled = disabled;
     }
 
     function finishSession() {
         if (eventSource) eventSource.close();
-        document.getElementById('promptInput').disabled = false;
-        document.getElementById('btnSend').disabled = false;
-        document.getElementById('btnNewSession').disabled = false;
-        document.getElementById('btnEditDirs').disabled = false;
-        if (recognition) document.getElementById('btnVoice').disabled = false;
-        document.getElementById('voiceLang').disabled = false;
-        document.getElementById('btnStop').style.display = 'none';
+        setControlsDisabled(false);
+        document.getElementById('btnStop').classList.remove('show');
         document.getElementById('promptInput').value = '';
+        document.getElementById('promptInput').focus();
     }
 
     async function stopTask() {
@@ -462,6 +938,18 @@
             finishSession();
         }
     }
+
+    window.addEventListener('DOMContentLoaded', () => {
+        renderDirectories();
+        initVoiceInput();
+
+        document.getElementById('promptInput').addEventListener('keydown', (e) => {
+            if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                e.preventDefault();
+                executeTask();
+            }
+        });
+    });
 </script>
 </body>
 </html>
