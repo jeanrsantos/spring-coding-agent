@@ -106,4 +106,15 @@ class FileSystemToolsTest {
         assertTrue(updated.contains("public class Sample {"));
         assertTrue(updated.contains("// appended"));
     }
+
+    @Test
+    @DisplayName("readFileRange returns only the requested line slice and enforces bounds")
+    void shouldReadSpecificLineRange() {
+        String slice = fileSystemTools.readFileRange(workspace.resolve("src/Sample.java").toString(), 2, 2);
+        assertTrue(slice.contains("   2 |     int value = 1;"), slice);
+        assertFalse(slice.contains("   1 | public class Sample {"), slice);
+
+        String outOfBounds = fileSystemTools.readFileRange(workspace.resolve("src/Sample.java").toString(), 50, 60);
+        assertTrue(outOfBounds.contains("exceeds file length"), outOfBounds);
+    }
 }

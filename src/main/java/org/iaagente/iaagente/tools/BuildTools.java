@@ -129,6 +129,94 @@ public class BuildTools {
         }
     }
 
+    @Tool("Runs Maven unit/integration tests inside the sandbox with optional -Dtest filter (replaces raw shell 'mvn test | tail').")
+    public String runMavenTests(
+            @P("Root directory of the Maven project (optional; defaults to primary sandbox root)") String directory,
+            @P("Optional Maven -Dtest filter (e.g., ProductServiceTest or empty for all tests)") String testFilter
+    ) {
+        Path targetDir;
+        try {
+            budgetGuard.recordToolCallOrThrow("runMavenTests");
+            targetDir = (directory == null || directory.isBlank())
+                    ? sandboxGuard.validateExistingDirectory(sandboxGuard.getDefaultWorkspaceRoot().toString())
+                    : sandboxGuard.validateExistingDirectory(directory);
+        } catch (ExecutionBudgetGuard.BudgetExceededException e) {
+            sse.log("FinOps circuit breaker: " + e.getMessage());
+            return "BUDGET LIMIT REACHED: " + e.getMessage();
+        } catch (SecurityException e) {
+            sse.log("Sandbox blocked Maven tests: " + e.getMessage());
+            return "BLOCKED BY SANDBOX: " + e.getMessage();
+        }
+
+        String filterArg = "";
+        if (testFilter != null && !testFilter.isBlank()) {
+            String trimmed = testFilter.trim();
+            if (!trimmed.matches("^[a-zA-Z0-9_.*#,-]+$")) {
+                return "BLOCKED BY SANDBOX: invalid testFilter '" + trimmed + "'.";
+            }
+            filterArg = " -Dtest=" + trimmed;
+        }
+
+        sse.log("Running Maven tests in: " + targetDir + (filterArg.isEmpty() ? "" : " (" + filterArg.trim() + ")"));
+        try {
+            boolean isWindows = System.getProperty("os.name").toLowerCase(Locale.ROOT).startsWith("windows");
+            String mavenCmd = resolveMavenCommand(targetDir, isWindows);
+            String fullCmd = mavenCmd + " -B" + filterArg + " test";
+
+            ProcessBuilder builder = new ProcessBuilder();
+            if (isWindows) {
+                builder.command("cmd.exe", "/c", "chcp 65001 >nul && " + fullCmd);
+            } else {
+                builder.command("sh", "-c", fullCmd);
+            }
+            builder.directory(targetDir.toFile());
+            injectJavaEnvironment(builder);
+            builder.redirectErrorStream(true);
+
+            Process process = builder.start();
+            StringBuilder output = new StringBuilder();
+
+            Thread readerThread = new Thread(() -> {
+                try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
+                    String line;
+                    while ((line = reader.readLine()) != null) {
+                        output.append(line).append("\n");
+                    }
+                } catch (Exception ignored) {
+                }
+            });
+            readerThread.start();
+
+            int timeoutSeconds = properties.getSandbox().getCommandTimeoutSeconds();
+            boolean finished = process.waitFor(timeoutSeconds, TimeUnit.SECONDS);
+            readerThread.join(2000);
+
+            if (!finished) {
+                process.destroyForcibly();
+                sse.log("Maven test execution timed out.");
+                return "Test execution exceeded the " + timeoutSeconds + "s timeout and was aborted.";
+            }
+
+            int exitCode = process.exitValue();
+            String tailOutput = budgetGuard.truncateTail(output.toString(), "runMavenTests");
+            String label = "mvn test" + (filterArg.isEmpty() ? "" : filterArg);
+            sse.emitEvent(AgentActivityEvent.commandEvent("BUILD", label, targetDir.toString(), exitCode, tailOutput));
+
+            if (exitCode == 0) {
+                sse.log("Maven tests passed successfully.");
+                return "Success: Maven tests passed.\n\n" + tailOutput;
+            }
+            sse.log("Maven tests failed. Returning diagnostic tail to agent...");
+            return "TESTS FAILED. Maven test logs:\n\n" + tailOutput;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return "Test execution interrupted.";
+        } catch (Exception e) {
+            sse.log("Failed to run Maven tests: " + e.getMessage());
+            return "Internal error running Maven tests: " + e.getMessage();
+        }
+    }
+
     @Tool("Runs a controlled terminal command inside an authorized sandbox directory with a configurable timeout.")
     public String runTerminalCommand(
             @P("Command to execute, e.g., mvn test-compile or npm install") String command,

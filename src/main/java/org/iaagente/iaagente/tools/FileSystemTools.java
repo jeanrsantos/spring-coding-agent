@@ -86,6 +86,50 @@ public class FileSystemTools {
         }
     }
 
+    @Tool("Reads a specific inclusive 1-based line range of a file inside the sandbox (replaces head/tail/type shell commands).")
+    public String readFileRange(
+            @P("File path") String filePath,
+            @P("1-based start line (inclusive)") int startLine,
+            @P("1-based end line (inclusive)") int endLine
+    ) {
+        try {
+            budgetGuard.recordToolCallOrThrow("readFileRange");
+            Path path = sandboxGuard.validatePath(filePath);
+            if (!Files.exists(path) || !Files.isRegularFile(path)) {
+                return "File not found: " + path;
+            }
+            List<String> lines = Files.readAllLines(path);
+            if (lines.isEmpty()) {
+                return "(file is empty)";
+            }
+            int from = Math.max(1, startLine);
+            int to = Math.min(lines.size(), Math.max(from, endLine));
+            if (from > lines.size()) {
+                return String.format("Start line %d exceeds file length (%d lines).", startLine, lines.size());
+            }
+
+            StringBuilder sb = new StringBuilder();
+            for (int i = from - 1; i < to; i++) {
+                sb.append(String.format("%4d | %s\n", i + 1, lines.get(i)));
+            }
+            sse.emitEvent(AgentActivityEvent.infoEvent(
+                    "FILE_READ",
+                    "Read",
+                    path.getFileName() + " (L" + from + "-L" + to + ")",
+                    path.toString()
+            ));
+            return budgetGuard.truncateSourceFile(sb.toString(), "readFileRange:" + path.getFileName());
+        } catch (ExecutionBudgetGuard.BudgetExceededException e) {
+            sse.log("FinOps circuit breaker: " + e.getMessage());
+            return "BUDGET LIMIT REACHED: " + e.getMessage();
+        } catch (SecurityException e) {
+            sse.log("Sandbox blocked file read: " + e.getMessage());
+            return "BLOCKED BY SANDBOX: " + e.getMessage();
+        } catch (Exception e) {
+            return "Failed to read file range: " + e.getMessage();
+        }
+    }
+
     @Tool("Replaces a specific snippet of code inside an existing file within the sandbox.")
     public String replaceCodeSnippet(
             @P("File path") String filePath,

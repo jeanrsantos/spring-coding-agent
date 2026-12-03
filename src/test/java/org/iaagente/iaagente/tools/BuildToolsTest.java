@@ -77,4 +77,14 @@ class BuildToolsTest {
         String javaVersion = buildTools.runTerminalCommand("java -version", workspace.toString());
         assertTrue(javaVersion.contains("exit code 0"), javaVersion);
     }
+
+    @Test
+    @DisplayName("runMavenTests enforces sandbox directory and blocks shell injection in testFilter")
+    void shouldEnforceSandboxAndFilterValidationOnRunMavenTests() throws Exception {
+        Path outside = tempRoot.resolve("outside-tests");
+        Files.createDirectories(outside);
+
+        assertTrue(buildTools.runMavenTests(outside.toString(), "MyTest").startsWith("BLOCKED BY SANDBOX"));
+        assertTrue(buildTools.runMavenTests(workspace.toString(), "MyTest && rm -rf /").startsWith("BLOCKED BY SANDBOX"));
+    }
 }
