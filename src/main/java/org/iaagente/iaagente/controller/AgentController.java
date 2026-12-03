@@ -2,12 +2,14 @@ package org.iaagente.iaagente.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.langchain4j.service.Result;
+import org.iaagente.iaagente.agent.AgentMode;
 import org.iaagente.iaagente.agent.CodeAgent;
 import org.iaagente.iaagente.config.AgentProperties;
 import org.iaagente.iaagente.security.WorkspaceSandboxGuard;
 import org.iaagente.iaagente.service.SseService;
 import org.iaagente.iaagente.telemetry.ExecutionBudgetGuard;
 import org.iaagente.iaagente.telemetry.ExecutionMetrics;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -32,7 +34,8 @@ public class AgentController {
     private static final DateTimeFormatter SESSION_TS_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss");
     private static final int MAX_SLUG_LENGTH = 28;
 
-    private final CodeAgent codeAgent;
+    private final CodeAgent defaultCodeAgent;
+    private final Map<AgentMode, CodeAgent> agentsByMode;
     private final SseService sseService;
     private final WorkspaceSandboxGuard sandboxGuard;
     private final ExecutionBudgetGuard budgetGuard;
@@ -48,7 +51,20 @@ public class AgentController {
             ExecutionBudgetGuard budgetGuard,
             AgentProperties properties
     ) {
-        this.codeAgent = codeAgent;
+        this(codeAgent, Map.of(AgentMode.AUTO, codeAgent), sseService, sandboxGuard, budgetGuard, properties);
+    }
+
+    @Autowired
+    public AgentController(
+            CodeAgent defaultCodeAgent,
+            Map<AgentMode, CodeAgent> agentsByMode,
+            SseService sseService,
+            WorkspaceSandboxGuard sandboxGuard,
+            ExecutionBudgetGuard budgetGuard,
+            AgentProperties properties
+    ) {
+        this.defaultCodeAgent = defaultCodeAgent;
+        this.agentsByMode = agentsByMode;
         this.sseService = sseService;
         this.sandboxGuard = sandboxGuard;
         this.budgetGuard = budgetGuard;
@@ -94,6 +110,16 @@ public class AgentController {
             }
         }
 
+        AgentMode mode;
+        try {
+            Object modeObj = request.get("mode");
+            mode = AgentMode.parseOrDefault(modeObj == null ? null : modeObj.toString());
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+
+        final AgentMode selectedMode = mode;
+        final CodeAgent activeAgent = agentsByMode.getOrDefault(selectedMode, defaultCodeAgent);
         final Integer effectiveMaxToolCalls = maxToolCallsOverride;
         Thread workerThread = new Thread(() -> {
             try {
@@ -109,8 +135,8 @@ public class AgentController {
             long startedAt = System.currentTimeMillis();
 
             try {
-                sseService.log("Starting agent reasoning...");
-                Result<String> result = codeAgent.executeTask(executionId, prompt);
+                sseService.log("Starting agent reasoning [mode=" + selectedMode.name() + "]...");
+                Result<String> result = activeAgent.executeTask(executionId, prompt);
                 long durationMs = System.currentTimeMillis() - startedAt;
 
                 ExecutionMetrics metrics = ExecutionMetrics.from(

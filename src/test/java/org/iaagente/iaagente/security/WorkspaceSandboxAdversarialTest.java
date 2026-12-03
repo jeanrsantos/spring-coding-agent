@@ -115,6 +115,12 @@ class WorkspaceSandboxAdversarialTest {
                 "maxToolCalls", 999
         ));
         assertEquals(HttpStatus.BAD_REQUEST, invalidBudget.getStatusCode());
+
+        ResponseEntity<Map<String, String>> invalidMode = controller.executeTask(Map.of(
+                "prompt", "list files",
+                "mode", "INVALID_PHASE"
+        ));
+        assertEquals(HttpStatus.BAD_REQUEST, invalidMode.getStatusCode());
         assertNotNull(response.getBody());
         assertTrue(response.getBody().containsKey("error"));
 

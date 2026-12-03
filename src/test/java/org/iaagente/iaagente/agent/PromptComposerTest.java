@@ -71,4 +71,24 @@ class PromptComposerTest {
         IllegalStateException ex = assertThrows(IllegalStateException.class, composer::composeSystemMessage);
         assertTrue(ex.getMessage().contains("Prompt resource not found"));
     }
+
+    @Test
+    @DisplayName("composeSystemMessage injects phase directives for PLAN, CODE, and TEST modes")
+    void shouldInjectPhaseDirectivesPerMode() {
+        AgentProperties properties = new AgentProperties();
+        properties.getSandbox().setAllowedPaths(List.of(tempRoot.toString()));
+
+        PromptComposer composer = new PromptComposer(
+                properties,
+                new WorkspaceSandboxGuard(properties),
+                new DefaultResourceLoader()
+        );
+
+        assertTrue(composer.composeSystemMessage(AgentMode.PLAN).contains("ACTIVE EXECUTION MODE: PLAN (READ-ONLY)"));
+        assertTrue(composer.composeSystemMessage(AgentMode.CODE).contains("ACTIVE EXECUTION MODE: CODE (IMPLEMENTATION)"));
+        assertTrue(composer.composeSystemMessage(AgentMode.TEST).contains("ACTIVE EXECUTION MODE: TEST (VERIFICATION)"));
+        assertEquals(AgentMode.AUTO, AgentMode.parseOrDefault(null));
+        assertEquals(AgentMode.PLAN, AgentMode.parseOrDefault("plan"));
+        assertThrows(IllegalArgumentException.class, () -> AgentMode.parseOrDefault("UNKNOWN_MODE"));
+    }
 }

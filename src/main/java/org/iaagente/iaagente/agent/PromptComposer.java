@@ -29,6 +29,11 @@ public class PromptComposer {
     }
 
     public String composeSystemMessage() {
+        return composeSystemMessage(AgentMode.AUTO);
+    }
+
+    public String composeSystemMessage(AgentMode mode) {
+        AgentMode effectiveMode = mode == null ? AgentMode.AUTO : mode;
         String corePrompt = loadResource(properties.getPrompt().getCoreResource());
         String profileLocation = resolveProfileLocation(properties.getPrompt().getProfile());
         String profilePrompt = loadResource(profileLocation);
@@ -41,10 +46,26 @@ public class PromptComposer {
         return corePrompt.trim()
                 + "\n\n"
                 + profilePrompt.trim()
+                + phaseDirective(effectiveMode)
                 + "\n\n=== AUTHORIZED SANDBOX SCOPE ===\n"
                 + "The only directories allowed by the execution sandbox are:\n"
                 + (allowedRootsSection.isBlank() ? "- (no directories configured)" : allowedRootsSection)
                 + "\nAny attempt to access paths outside these directories or sensitive files will be deterministically blocked.";
+    }
+
+    private String phaseDirective(AgentMode mode) {
+        return switch (mode) {
+            case PLAN -> "\n\n=== ACTIVE EXECUTION MODE: PLAN (READ-ONLY) ===\n"
+                    + "- You are running in strict READ-ONLY planning mode; write, build, and shell tools are disabled.\n"
+                    + "- Inspect only the files needed to understand the request and produce a concise, actionable implementation plan listing exact target files, changes, and 'Recommended maxToolCalls: N'.";
+            case CODE -> "\n\n=== ACTIVE EXECUTION MODE: CODE (IMPLEMENTATION) ===\n"
+                    + "- Focus strictly on implementing the production source code changes and verifying compilation via `runMavenCompile`.\n"
+                    + "- Do NOT write unit/integration tests in this phase unless explicitly instructed; tests will be handled in the dedicated TEST phase.";
+            case TEST -> "\n\n=== ACTIVE EXECUTION MODE: TEST (VERIFICATION) ===\n"
+                    + "- Focus strictly on writing or updating unit/integration tests for the current codebase and validating them with `runMavenTests`.\n"
+                    + "- Avoid modifying production code unless a genuine bug is exposed by a failing test.";
+            case AUTO -> "";
+        };
     }
 
     private String resolveProfileLocation(String profileName) {

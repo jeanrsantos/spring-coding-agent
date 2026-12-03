@@ -327,6 +327,33 @@
         }
         .select-pill:hover:not(:disabled) { border-color: var(--border-strong); color: var(--text-primary); }
 
+        .mode-group {
+            display: inline-flex;
+            align-items: center;
+            background: var(--bg-input);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-sm);
+            padding: 2px;
+            gap: 2px;
+        }
+        .mode-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            font-size: 11.8px;
+            font-weight: 600;
+            padding: 5px 9px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .mode-btn:hover:not(:disabled) { color: var(--text-primary); }
+        .mode-btn.active {
+            background: var(--accent-soft);
+            color: var(--accent);
+        }
+        .mode-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
         .voice-status {
             font-size: 12px;
             color: var(--text-muted);
@@ -1023,6 +1050,12 @@
                     <option value="en-US">EN</option>
                     <option value="pt-BR">PT-BR</option>
                 </select>
+                <div class="mode-group" id="modeGroup" role="group" aria-label="Execution mode">
+                    <button type="button" class="mode-btn active" data-mode="AUTO" onclick="selectMode('AUTO')" title="Full autonomous mode (read, code, build, test)">Auto</button>
+                    <button type="button" class="mode-btn" data-mode="PLAN" onclick="selectMode('PLAN')" title="Strict read-only planning mode (write/build tools disabled)">Plan</button>
+                    <button type="button" class="mode-btn" data-mode="CODE" onclick="selectMode('CODE')" title="Production code implementation + compile">Code</button>
+                    <button type="button" class="mode-btn" data-mode="TEST" onclick="selectMode('TEST')" title="Unit/integration test creation + runMavenTests">Test</button>
+                </div>
                 <span id="voiceStatus" class="voice-status"></span>
             </div>
 
@@ -1147,6 +1180,7 @@
 <script>
     let workspacesList = ["workspace"];
     let currentExecutionId = null;
+    let selectedMode = "AUTO";
     let eventSource = null;
     let lastFinalText = "";
     let lastMetrics = null;
@@ -1176,6 +1210,13 @@
             chip.textContent = dir;
             chip.title = dir;
             display.appendChild(chip);
+        });
+    }
+
+    function selectMode(mode) {
+        selectedMode = mode;
+        document.querySelectorAll('#modeGroup .mode-btn').forEach(btn => {
+            btn.classList.toggle('active', btn.getAttribute('data-mode') === mode);
         });
     }
 
@@ -1803,7 +1844,7 @@
         currentTurn = createTurnBlock();
         setStatus('loading', 'Agent running...');
 
-        const payload = { prompt: payloadText };
+        const payload = { prompt: payloadText, mode: selectedMode };
         if (currentExecutionId) payload.executionId = currentExecutionId;
         const maxCallsVal = parseInt(document.getElementById('maxToolCallsInput').value, 10);
         const effectiveMax = (!isNaN(maxCallsVal) && maxCallsVal >= 1) ? maxCallsVal : 25;
@@ -1892,6 +1933,7 @@
         document.getElementById('btnEditDirs').disabled = disabled;
         document.getElementById('voiceLang').disabled = disabled;
         document.getElementById('maxToolCallsInput').disabled = disabled;
+        document.querySelectorAll('#modeGroup .mode-btn').forEach(btn => { btn.disabled = disabled; });
         if (recognition) document.getElementById('btnVoice').disabled = disabled;
     }
 
