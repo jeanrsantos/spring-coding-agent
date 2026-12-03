@@ -569,6 +569,31 @@
             line-height: 1.5;
             margin: 10px 0;
         }
+        .final-response table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 10px 0 14px;
+            font-size: 12.5px;
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-sm);
+            overflow: hidden;
+        }
+        .final-response th, .final-response td {
+            padding: 7px 10px;
+            text-align: left;
+            border-bottom: 1px solid var(--border-subtle);
+        }
+        .final-response th {
+            background: var(--bg-elevated);
+            color: var(--text-primary);
+            font-weight: 600;
+        }
+        .final-response tr:last-child td { border-bottom: none; }
+        .metric-chip.total {
+            background: var(--accent-soft);
+            border-color: rgba(91, 141, 239, 0.3);
+            color: var(--accent);
+        }
         .error-response {
             margin-top: 12px;
             padding: 12px 14px;
@@ -897,9 +922,14 @@
     let eventSource = null;
     let lastFinalText = "";
     let lastMetrics = null;
+    let sessionTotals = createEmptySessionTotals();
     let liveTimerInterval = null;
     let executionStartTime = null;
     let liveProgress = { toolCalls: 0, maxToolCalls: 25, truncatedResponses: 0 };
+
+    function createEmptySessionTotals() {
+        return { turns: 0, durationMs: 0, toolCalls: 0, truncatedResponses: 0, inputTokens: 0, outputTokens: 0, totalTokens: 0, estimatedCostUsd: 0 };
+    }
 
     function renderDirectories() {
         const display = document.getElementById('dirDisplayList');
@@ -1038,6 +1068,8 @@
     function startNewSession() {
         currentExecutionId = null;
         lastFinalText = '';
+        lastMetrics = null;
+        sessionTotals = createEmptySessionTotals();
         updateSessionPill(null);
         document.getElementById('resultCard').classList.remove('show');
         document.getElementById('metricsBar').classList.remove('show');
@@ -1061,13 +1093,13 @@
 
     function classifyLog(text) {
         const lower = text.toLowerCase();
-        if (lower.includes('sandbox blocked') || lower.includes('security policy')) return { cls: 'warn', label: 'SANDBOX' };
-        if (lower.includes('finops') || lower.includes('budget')) return { cls: 'warn', label: 'FINOPS' };
-        if (lower.includes('failed') || lower.includes('error') || lower.includes('timeout')) return { cls: 'err', label: 'ERROR' };
+        if (lower.startsWith('sandbox blocked') || lower.startsWith('command blocked by security policy')) return { cls: 'warn', label: 'SANDBOX' };
+        if (lower.startsWith('finops circuit breaker')) return { cls: 'warn', label: 'FINOPS' };
+        if (lower.startsWith('compiling project') || lower.startsWith('running terminal command:')) return { cls: 'build', label: 'BUILD' };
         if (lower.includes('succeeded') || lower.includes('successfully') || lower.includes('completed successfully')) return { cls: 'ok', label: 'OK' };
-        if (lower.includes('compiling') || lower.includes('terminal command')) return { cls: 'build', label: 'BUILD' };
-        if (lower.includes('file') || lower.includes('edit') || lower.includes('appending') || lower.includes('searching')) return { cls: 'file', label: 'FILE' };
-        if (lower.includes('reasoning') || lower.includes('connecting')) return { cls: 'think', label: 'AGENT' };
+        if (lower.startsWith('compilation failed') || lower.includes('exited with error') || lower.startsWith('timeout:') || lower.startsWith('failed to') || lower.startsWith('error executing') || lower.includes('timed out')) return { cls: 'err', label: 'ERROR' };
+        if (lower.startsWith('creating new file') || lower.startsWith('applied edit') || lower.startsWith('appending content') || lower.startsWith('searching exact text') || lower.startsWith('snippet not found')) return { cls: 'file', label: 'FILE' };
+        if (lower.includes('reasoning') || lower.includes('connecting to sse')) return { cls: 'think', label: 'AGENT' };
         return { cls: 'info', label: 'INFO' };
     }
 
@@ -1096,8 +1128,23 @@
             } else {
                 const lines = parts[i].split('\n');
                 let inList = false;
-                for (const line of lines) {
-                    const trimmed = line.trim();
+                let idx = 0;
+                while (idx < lines.length) {
+                    const trimmed = lines[idx].trim();
+                    // Markdown table detection
+                    if (trimmed.startsWith('|') && idx + 1 < lines.length && /^\|[\s:-]+\|/.test(lines[idx + 1].trim())) {
+                        if (inList) { out += '</ul>'; inList = false; }
+                        const headers = trimmed.split('|').slice(1, -1).map(c => c.trim());
+                        out += '<table><thead><tr>' + headers.map(h => `<th>${formatInlineMarkdown(h)}</th>`).join('') + '</tr></thead><tbody>';
+                        idx += 2;
+                        while (idx < lines.length && lines[idx].trim().startsWith('|')) {
+                            const cells = lines[idx].trim().split('|').slice(1, -1).map(c => c.trim());
+                            out += '<tr>' + cells.map(c => `<td>${formatInlineMarkdown(c)}</td>`).join('') + '</tr>';
+                            idx++;
+                        }
+                        out += '</tbody></table>';
+                        continue;
+                    }
                     if (/^#{1,4}\s+/.test(trimmed)) {
                         if (inList) { out += '</ul>'; inList = false; }
                         out += `<h4>${formatInlineMarkdown(trimmed.replace(/^#{1,4}\s+/, ''))}</h4>`;
@@ -1110,6 +1157,7 @@
                         if (inList) { out += '</ul>'; inList = false; }
                         out += `<p>${formatInlineMarkdown(trimmed)}</p>`;
                     }
+                    idx++;
                 }
                 if (inList) out += '</ul>';
             }
@@ -1200,6 +1248,16 @@
             stopLiveMetrics();
             const m = JSON.parse(rawJson);
             lastMetrics = m;
+
+            sessionTotals.turns += 1;
+            sessionTotals.durationMs += (m.durationMs || 0);
+            sessionTotals.toolCalls += (m.toolCalls || 0);
+            sessionTotals.truncatedResponses += (m.truncatedResponses || 0);
+            sessionTotals.inputTokens += (m.inputTokens || 0);
+            sessionTotals.outputTokens += (m.outputTokens || 0);
+            sessionTotals.totalTokens += (m.totalTokens || 0);
+            sessionTotals.estimatedCostUsd += Number(m.estimatedCostUsd || 0);
+
             const bar = document.getElementById('metricsBar');
             const seconds = (m.durationMs / 1000).toFixed(2);
             const cost = Number(m.estimatedCostUsd || 0).toFixed(6);
@@ -1208,6 +1266,11 @@
                 + `<span class="metric-chip">Calls <strong>${m.toolCalls}</strong></span>`
                 + `<span class="metric-chip">Tokens <strong>${m.inputTokens}</strong> in / <strong>${m.outputTokens}</strong> out</span>`
                 + `<span class="metric-chip">Est. Cost <strong>$${cost}</strong></span>`;
+            if (sessionTotals.turns > 1) {
+                const totalSec = (sessionTotals.durationMs / 1000).toFixed(1);
+                const totalCost = sessionTotals.estimatedCostUsd.toFixed(6);
+                html += `<span class="metric-chip total">Session Total (${sessionTotals.turns} turns): <strong>${sessionTotals.toolCalls} calls</strong> · <strong>${totalSec}s</strong> · <strong>${sessionTotals.totalTokens} tok</strong> · <strong>$${totalCost}</strong></span>`;
+            }
             if (m.truncatedResponses > 0) {
                 html += `<span class="metric-chip warn">Truncated: ${m.truncatedResponses}</span>`;
             }
@@ -1240,16 +1303,24 @@
 
     function openBudgetModal(metrics, recommendedCalls) {
         const usedCalls = metrics ? metrics.toolCalls : 0;
-        const seconds = metrics ? (metrics.durationMs / 1000).toFixed(2) + 's' : '-';
-        const tokens = metrics ? `${metrics.inputTokens} in / ${metrics.outputTokens} out` : '-';
-        const cost = metrics ? '$' + Number(metrics.estimatedCostUsd || 0).toFixed(6) : '-';
+        const multiTurn = sessionTotals.turns > 1;
+        const displayCalls = multiTurn ? `${usedCalls} (total: ${sessionTotals.toolCalls})` : String(usedCalls);
+        const displayLatency = multiTurn
+            ? `${(metrics.durationMs / 1000).toFixed(1)}s (total: ${(sessionTotals.durationMs / 1000).toFixed(1)}s)`
+            : (metrics ? (metrics.durationMs / 1000).toFixed(2) + 's' : '-');
+        const displayTokens = multiTurn
+            ? `${sessionTotals.inputTokens} in / ${sessionTotals.outputTokens} out`
+            : (metrics ? `${metrics.inputTokens} in / ${metrics.outputTokens} out` : '-');
+        const displayCost = multiTurn
+            ? `$${Number(metrics.estimatedCostUsd || 0).toFixed(6)} (total: $${sessionTotals.estimatedCostUsd.toFixed(6)})`
+            : (metrics ? '$' + Number(metrics.estimatedCostUsd || 0).toFixed(6) : '-');
 
         document.getElementById('budgetSummaryText').textContent = `Paused after ${usedCalls} tool calls.`;
         document.getElementById('budgetRecommendedText').textContent = `Suggested: ${recommendedCalls} calls`;
-        document.getElementById('modalMetricCalls').textContent = String(usedCalls);
-        document.getElementById('modalMetricLatency').textContent = seconds;
-        document.getElementById('modalMetricTokens').textContent = tokens;
-        document.getElementById('modalMetricCost').textContent = cost;
+        document.getElementById('modalMetricCalls').textContent = displayCalls;
+        document.getElementById('modalMetricLatency').textContent = displayLatency;
+        document.getElementById('modalMetricTokens').textContent = displayTokens;
+        document.getElementById('modalMetricCost').textContent = displayCost;
         document.getElementById('budgetModalInput').value = recommendedCalls;
         syncPresetHighlight();
         document.getElementById('budgetModalOverlay').classList.add('show');
