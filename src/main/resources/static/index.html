@@ -77,7 +77,22 @@
             background: rgba(77, 120, 204, 0.1);
         }
 
-        .button-group { display: flex; justify-content: flex-end; gap: 12px; }
+        .button-group { display: flex; justify-content: flex-end; align-items: center; gap: 12px; flex-wrap: wrap; }
+        .voice-controls { display: flex; align-items: center; gap: 8px; margin-right: auto; }
+        .voice-select {
+            background-color: var(--bg-dark);
+            border: 1px solid var(--border);
+            color: var(--text-title);
+            padding: 10px 10px;
+            border-radius: 6px;
+            font-size: 13px;
+            cursor: pointer;
+        }
+        .btn-voice { background-color: #2c313a; border: 1px solid var(--border); color: var(--text-title); }
+        .btn-voice:hover { background-color: #383e4a; }
+        .btn-voice.recording { background-color: var(--error); color: #ffffff; border-color: var(--error); animation: pulse 1.2s infinite; }
+        .voice-status { font-size: 12px; color: #8a93a5; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.7; } }
         button.agent-btn {
             background-color: var(--accent-blue);
             color: white;
@@ -135,6 +150,14 @@
         <textarea id="promptInput" placeholder="e.g., List workspace files and propose a clean refactoring plan for..."></textarea>
 
         <div class="button-group">
+            <div class="voice-controls">
+                <button id="btnVoice" class="agent-btn btn-voice" type="button" onclick="toggleVoiceInput()">🎙️ Voice</button>
+                <select id="voiceLang" class="voice-select" title="Speech recognition language">
+                    <option value="en-US">EN-US</option>
+                    <option value="pt-BR">PT-BR</option>
+                </select>
+                <span id="voiceStatus" class="voice-status"></span>
+            </div>
             <button id="btnStop" class="agent-btn btn-stop" onclick="stopTask()">Stop Execution</button>
             <button id="btnNewSession" class="agent-btn" style="background-color: var(--btn-neutral);" onclick="startNewSession()">New Session</button>
             <button id="btnSend" class="agent-btn" onclick="executeTask()">Run Task</button>
@@ -202,7 +225,80 @@
         closeDirModal();
     }
 
-    window.addEventListener('DOMContentLoaded', renderDirectories);
+    window.addEventListener('DOMContentLoaded', () => {
+        renderDirectories();
+        initVoiceInput();
+    });
+
+    // --- VOICE INPUT (WEB SPEECH API) ---
+    let recognition = null;
+    let isRecording = false;
+    let basePromptText = '';
+
+    function initVoiceInput() {
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        const btnVoice = document.getElementById('btnVoice');
+        const voiceStatus = document.getElementById('voiceStatus');
+
+        if (!SpeechRecognition) {
+            btnVoice.disabled = true;
+            btnVoice.title = 'Web Speech API is not supported in this browser';
+            voiceStatus.textContent = 'Voice unavailable in this browser';
+            return;
+        }
+
+        recognition = new SpeechRecognition();
+        recognition.continuous = true;
+        recognition.interimResults = true;
+
+        recognition.onstart = () => {
+            isRecording = true;
+            basePromptText = document.getElementById('promptInput').value.trim();
+            btnVoice.classList.add('recording');
+            btnVoice.textContent = '⏹️ Stop Voice';
+            voiceStatus.textContent = 'Listening...';
+        };
+
+        recognition.onresult = (event) => {
+            let transcript = '';
+            for (let i = 0; i < event.results.length; i++) {
+                transcript += event.results[i][0].transcript;
+            }
+            const separator = basePromptText.length > 0 ? ' ' : '';
+            document.getElementById('promptInput').value = basePromptText + separator + transcript.trim();
+        };
+
+        recognition.onerror = (event) => {
+            voiceStatus.textContent = `Voice error: ${event.error}`;
+            stopVoiceInput();
+        };
+
+        recognition.onend = () => {
+            isRecording = false;
+            btnVoice.classList.remove('recording');
+            btnVoice.textContent = '🎙️ Voice';
+            if (voiceStatus.textContent === 'Listening...') {
+                voiceStatus.textContent = '';
+            }
+        };
+    }
+
+    function toggleVoiceInput() {
+        if (!recognition) return;
+        if (isRecording) {
+            stopVoiceInput();
+        } else {
+            recognition.lang = document.getElementById('voiceLang').value;
+            document.getElementById('voiceStatus').textContent = '';
+            recognition.start();
+        }
+    }
+
+    function stopVoiceInput() {
+        if (recognition && isRecording) {
+            recognition.stop();
+        }
+    }
 
     let currentExecutionId = null;
     let eventSource = null;
@@ -215,6 +311,7 @@
     }
 
     async function executeTask() {
+        stopVoiceInput();
         const promptInput = document.getElementById('promptInput').value.trim();
         if (!promptInput) return;
 
@@ -226,6 +323,8 @@
         document.getElementById('btnSend').disabled = true;
         document.getElementById('btnNewSession').disabled = true;
         document.getElementById('btnEditDirs').disabled = true;
+        document.getElementById('btnVoice').disabled = true;
+        document.getElementById('voiceLang').disabled = true;
         document.getElementById('btnStop').style.display = 'block';
 
         const resultCard = document.getElementById('resultCard');
@@ -287,6 +386,8 @@
         document.getElementById('btnSend').disabled = false;
         document.getElementById('btnNewSession').disabled = false;
         document.getElementById('btnEditDirs').disabled = false;
+        if (recognition) document.getElementById('btnVoice').disabled = false;
+        document.getElementById('voiceLang').disabled = false;
         document.getElementById('btnStop').style.display = 'none';
         document.getElementById('promptInput').value = '';
     }
