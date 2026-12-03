@@ -1,9 +1,13 @@
 package org.iaagente.iaagente.controller;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.langchain4j.service.Result;
 import org.iaagente.iaagente.agent.CodeAgent;
+import org.iaagente.iaagente.config.AgentProperties;
 import org.iaagente.iaagente.security.WorkspaceSandboxGuard;
 import org.iaagente.iaagente.service.SseService;
 import org.iaagente.iaagente.telemetry.ExecutionBudgetGuard;
+import org.iaagente.iaagente.telemetry.ExecutionMetrics;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -22,6 +26,8 @@ public class AgentController {
     private final SseService sseService;
     private final WorkspaceSandboxGuard sandboxGuard;
     private final ExecutionBudgetGuard budgetGuard;
+    private final AgentProperties properties;
+    private final ObjectMapper objectMapper = new ObjectMapper();
 
     private final Map<String, Thread> activeThreads = new ConcurrentHashMap<>();
 
@@ -29,12 +35,14 @@ public class AgentController {
             CodeAgent codeAgent,
             SseService sseService,
             WorkspaceSandboxGuard sandboxGuard,
-            ExecutionBudgetGuard budgetGuard
+            ExecutionBudgetGuard budgetGuard,
+            AgentProperties properties
     ) {
         this.codeAgent = codeAgent;
         this.sseService = sseService;
         this.sandboxGuard = sandboxGuard;
         this.budgetGuard = budgetGuard;
+        this.properties = properties;
     }
 
     @GetMapping(value = "/stream/{id}", produces = "text/event-stream")
@@ -71,11 +79,25 @@ public class AgentController {
             activeThreads.put(executionId, Thread.currentThread());
             SseService.setContextId(executionId);
             budgetGuard.startExecution();
+            long startedAt = System.currentTimeMillis();
 
             try {
                 sseService.log("Starting agent reasoning...");
-                String response = codeAgent.executeTask(executionId, prompt);
-                sseService.log("[DONE]" + response);
+                Result<String> result = codeAgent.executeTask(executionId, prompt);
+                long durationMs = System.currentTimeMillis() - startedAt;
+
+                ExecutionMetrics metrics = ExecutionMetrics.from(
+                        durationMs,
+                        budgetGuard,
+                        result != null ? result.tokenUsage() : null,
+                        result != null ? result.finishReason() : null,
+                        properties.getBudget()
+                );
+
+                String metricsJson = objectMapper.writeValueAsString(metrics);
+                System.out.println("[TELEMETRY][" + executionId + "] " + metricsJson);
+                sseService.log("[METRICS]" + metricsJson);
+                sseService.log("[DONE]" + (result != null && result.content() != null ? result.content() : ""));
             } catch (Exception e) {
                 if (Thread.currentThread().isInterrupted() || e.getCause() instanceof InterruptedException) {
                     sseService.log("[ERROR] Execution cancelled by user.");

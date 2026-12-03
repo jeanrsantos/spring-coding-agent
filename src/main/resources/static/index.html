@@ -113,6 +113,20 @@
         .result-header.success { color: var(--success); }
         .result-header.error { color: var(--error); }
         .result-header.loading { color: var(--accent-blue); }
+        .metrics-bar {
+            display: none;
+            flex-wrap: wrap;
+            gap: 12px;
+            padding: 8px 15px;
+            background-color: #21252b;
+            border-bottom: 1px solid var(--border);
+            font-size: 12px;
+            font-family: 'Courier New', Courier, monospace;
+            color: #9da5b4;
+        }
+        .metrics-bar.show { display: flex; }
+        .metric-pill { background: #2c313a; border: 1px solid #3e4451; padding: 3px 8px; border-radius: 4px; color: #d7dae0; }
+        .metric-pill.warn { border-color: var(--warning); color: var(--warning); }
         .result-body { padding: 20px; font-family: 'Courier New', Courier, monospace; font-size: 14px; white-space: pre-wrap; line-height: 1.5; color: var(--text-title); max-height: 420px; overflow-y: auto; scroll-behavior: smooth; }
 
         .dir-display { background: var(--bg-dark); border: 1px solid var(--border); padding: 12px; border-radius: 8px; min-height: 44px; display: flex; flex-direction: column; gap: 8px; }
@@ -166,6 +180,7 @@
 
     <div class="result-card" id="resultCard">
         <div class="result-header" id="resultHeader">Status</div>
+        <div class="metrics-bar" id="metricsBar"></div>
         <div class="result-body" id="resultBody">Waiting for execution...</div>
     </div>
 </div>
@@ -332,6 +347,9 @@
         const resultBody = document.getElementById('resultBody');
 
         resultCard.style.display = 'block';
+        const metricsBar = document.getElementById('metricsBar');
+        metricsBar.classList.remove('show');
+        metricsBar.innerHTML = '';
         resultHeader.className = 'result-header loading';
         resultHeader.innerHTML = '<span style="display:inline-block;width:12px;height:12px;border:2px solid rgba(255,255,255,0.3);border-radius:50%;border-top-color:#fff;animation:spin 1s linear infinite;"></span> Agent running...';
 
@@ -357,7 +375,9 @@
 
             eventSource.onmessage = function(event) {
                 const msg = event.data;
-                if (msg.startsWith("[DONE]")) {
+                if (msg.startsWith("[METRICS]")) {
+                    renderMetrics(msg.replace("[METRICS]", "").trim());
+                } else if (msg.startsWith("[DONE]")) {
                     resultHeader.className = 'result-header success';
                     resultHeader.textContent = 'Execution Completed';
                     resultBody.textContent += `\n\nResult:\n${msg.replace("[DONE]", "").trim()}`;
@@ -377,6 +397,30 @@
             resultHeader.textContent = 'Critical Error';
             resultBody.textContent += `\n\n${error.message}`;
             finishSession();
+        }
+    }
+
+    function renderMetrics(rawJson) {
+        try {
+            const m = JSON.parse(rawJson);
+            const bar = document.getElementById('metricsBar');
+            const seconds = (m.durationMs / 1000).toFixed(2);
+            const cost = Number(m.estimatedCostUsd || 0).toFixed(6);
+            let html = ''
+                + `<span class="metric-pill">Latency: ${seconds}s</span>`
+                + `<span class="metric-pill">Tool Calls: ${m.toolCalls}</span>`
+                + `<span class="metric-pill">Tokens: ${m.inputTokens} in / ${m.outputTokens} out (${m.totalTokens} total)</span>`
+                + `<span class="metric-pill">Est. Cost: $${cost}</span>`;
+            if (m.truncatedResponses > 0) {
+                html += `<span class="metric-pill warn">Truncated: ${m.truncatedResponses}</span>`;
+            }
+            if (m.budgetExceeded) {
+                html += `<span class="metric-pill warn">Budget Limit Reached</span>`;
+            }
+            bar.innerHTML = html;
+            bar.classList.add('show');
+        } catch (e) {
+            console.warn('Failed to parse metrics event', e);
         }
     }
 

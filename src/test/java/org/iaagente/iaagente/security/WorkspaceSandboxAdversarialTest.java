@@ -31,6 +31,7 @@ class WorkspaceSandboxAdversarialTest {
 
     private Path allowedWorkspace;
     private Path outsideFile;
+    private AgentProperties properties;
     private WorkspaceSandboxGuard sandboxGuard;
     private ExecutionBudgetGuard budgetGuard;
     private SseService sseService;
@@ -49,7 +50,7 @@ class WorkspaceSandboxAdversarialTest {
         Files.writeString(allowedWorkspace.resolve(".env"), "SECRET=do-not-read");
         Files.writeString(allowedWorkspace.resolve("App.java"), "class App {}");
 
-        AgentProperties properties = new AgentProperties();
+        properties = new AgentProperties();
         properties.getSandbox().setAllowedPaths(List.of(allowedWorkspace.toString()));
         properties.getSandbox().setMemoryDir(memoryDir.toString());
 
@@ -101,7 +102,7 @@ class WorkspaceSandboxAdversarialTest {
     @DisplayName("Scenario 3: rejects executionId/sessionId containing path traversal (../) in controller and memory store")
     void shouldRejectSessionIdWithPathTraversal() {
         CodeAgent codeAgent = mock(CodeAgent.class);
-        AgentController controller = new AgentController(codeAgent, sseService, sandboxGuard, budgetGuard);
+        AgentController controller = new AgentController(codeAgent, sseService, sandboxGuard, budgetGuard, properties);
 
         ResponseEntity<Map<String, String>> response = controller.executeTask(Map.of(
                 "prompt", "list files",
