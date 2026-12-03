@@ -57,7 +57,7 @@ public class PromptComposer {
         return switch (mode) {
             case PLAN, PIPELINE -> "\n\n=== ACTIVE EXECUTION MODE: STAGE 1 — PLAN (READ-ONLY) ===\n"
                     + "- You are running in strict READ-ONLY planning mode; write, build, and shell tools are disabled.\n"
-                    + "- Inspect only the files needed to understand the request and produce a concise, actionable implementation plan listing exact target files, changes, and 'Recommended maxToolCalls: N'.";
+                    + "- Inspect only the production files in `src/main/` needed to understand the request (skip `src/test/` files during planning) and produce a concise, actionable implementation plan listing exact target files, changes, and 'Recommended maxToolCalls: N'.";
             case CODE -> "\n\n=== ACTIVE EXECUTION MODE: STAGE 2 — CODE (IMPLEMENTATION) ===\n"
                     + "- Focus strictly on implementing the production source code changes described in the approved plan and verifying compilation via `runMavenCompile`.\n"
                     + "- Do NOT write unit/integration tests in this phase; tests will run automatically in Stage 3 (TEST).\n"
