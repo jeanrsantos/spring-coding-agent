@@ -119,7 +119,7 @@ public class AgentController {
         }
 
         final AgentMode selectedMode = mode;
-        final CodeAgent activeAgent = agentsByMode.getOrDefault(selectedMode, defaultCodeAgent);
+        final String approvedPlan = request.get("plan") == null ? "" : request.get("plan").toString();
         final Integer effectiveMaxToolCalls = maxToolCallsOverride;
         Thread workerThread = new Thread(() -> {
             try {
@@ -135,22 +135,16 @@ public class AgentController {
             long startedAt = System.currentTimeMillis();
 
             try {
-                sseService.log("Starting agent reasoning [mode=" + selectedMode.name() + "]...");
-                Result<String> result = activeAgent.executeTask(executionId, prompt);
-                long durationMs = System.currentTimeMillis() - startedAt;
-
-                ExecutionMetrics metrics = ExecutionMetrics.from(
-                        durationMs,
-                        budgetGuard,
-                        result != null ? result.tokenUsage() : null,
-                        result != null ? result.finishReason() : null,
-                        properties.getBudget()
-                );
-
-                String metricsJson = objectMapper.writeValueAsString(metrics);
-                System.out.println("[TELEMETRY][" + executionId + "] " + metricsJson);
-                sseService.log("[METRICS]" + metricsJson);
-                sseService.log("[DONE]" + (result != null && result.content() != null ? result.content() : ""));
+                if (selectedMode == AgentMode.PIPELINE) {
+                    runPipelinePlanStage(executionId, prompt, startedAt);
+                } else if (selectedMode == AgentMode.PIPELINE_RUN) {
+                    runPipelineCodeAndTestStages(executionId, prompt, approvedPlan, effectiveMaxToolCalls, startedAt);
+                } else {
+                    CodeAgent activeAgent = agentsByMode.getOrDefault(selectedMode, defaultCodeAgent);
+                    sseService.log("Starting agent reasoning [mode=" + selectedMode.name() + "]...");
+                    Result<String> result = activeAgent.executeTask(executionId, prompt);
+                    emitMetricsAndDone(executionId, startedAt, result, false);
+                }
             } catch (Exception e) {
                 if (Thread.currentThread().isInterrupted() || e.getCause() instanceof InterruptedException) {
                     sseService.log("[ERROR] Execution cancelled by user.");
@@ -167,6 +161,112 @@ public class AgentController {
 
         workerThread.start();
         return ResponseEntity.ok(Map.of("executionId", executionId));
+    }
+
+    private void runPipelinePlanStage(String executionId, String prompt, long startedAt) throws Exception {
+        CodeAgent planner = agentsByMode.getOrDefault(AgentMode.PLAN, defaultCodeAgent);
+        sseService.log("Starting Stage 1/3 — PLAN (Read-Only)...");
+        String planSessionId = buildStageSessionId(executionId, "plan");
+        Result<String> planResult = planner.executeTask(planSessionId, prompt);
+        emitMetricsAndDone(executionId, startedAt, planResult, true);
+    }
+
+    private void runPipelineCodeAndTestStages(
+            String executionId,
+            String originalTask,
+            String approvedPlan,
+            Integer maxToolCallsOverride,
+            long startedAt
+    ) throws Exception {
+        CodeAgent coder = agentsByMode.getOrDefault(AgentMode.CODE, defaultCodeAgent);
+        CodeAgent tester = agentsByMode.getOrDefault(AgentMode.TEST, defaultCodeAgent);
+
+        // Stage 2: CODE with isolated memory and fresh budget
+        sseService.log("Starting Stage 2/3 — CODE (Implementation & Compile)...");
+        String codePrompt = originalTask
+                + (approvedPlan.isBlank() ? "" : "\n\n[APPROVED IMPLEMENTATION PLAN]\n" + approvedPlan);
+        String codeSessionId = buildStageSessionId(executionId, "code");
+        Result<String> codeResult = coder.executeTask(codeSessionId, codePrompt);
+
+        int codeActions = budgetGuard.getToolCalls();
+        int codeReads = budgetGuard.getReadCalls();
+        int codeTruncated = budgetGuard.getTruncatedResponses();
+        boolean codeBudgetHit = budgetGuard.isBudgetExceeded();
+        String codeSummary = codeResult != null && codeResult.content() != null ? codeResult.content() : "";
+
+        // Stage 3: TEST with isolated memory and fresh budget
+        budgetGuard.startExecution(maxToolCallsOverride);
+        sseService.log("Starting Stage 3/3 — TEST (Unit Tests & Verification)...");
+        String testPrompt = originalTask
+                + "\n\n[STAGE 2 IMPLEMENTATION SUMMARY]\n" + codeSummary
+                + "\n\nWrite or update the unit/integration tests for the implemented changes and run `runMavenTests` to verify all tests pass.";
+        String testSessionId = buildStageSessionId(executionId, "test");
+        Result<String> testResult = tester.executeTask(testSessionId, testPrompt);
+
+        long durationMs = System.currentTimeMillis() - startedAt;
+        int totalIn = tokenCount(codeResult, true) + tokenCount(testResult, true);
+        int totalOut = tokenCount(codeResult, false) + tokenCount(testResult, false);
+        double rawCost = (totalIn / 1_000_000.0) * properties.getBudget().getInputCostPerMillionUsd()
+                + (totalOut / 1_000_000.0) * properties.getBudget().getOutputCostPerMillionUsd();
+        double roundedCost = Math.round(rawCost * 1_000_000.0) / 1_000_000.0;
+
+        ExecutionMetrics combined = new ExecutionMetrics(
+                Math.max(0L, durationMs),
+                codeActions + budgetGuard.getToolCalls(),
+                codeReads + budgetGuard.getReadCalls(),
+                codeTruncated + budgetGuard.getTruncatedResponses(),
+                totalIn,
+                totalOut,
+                totalIn + totalOut,
+                roundedCost,
+                codeBudgetHit || budgetGuard.isBudgetExceeded(),
+                testResult != null && testResult.finishReason() != null ? testResult.finishReason().name() : "STOP"
+        );
+
+        String metricsJson = objectMapper.writeValueAsString(combined);
+        System.out.println("[TELEMETRY][" + executionId + "] " + metricsJson);
+        sseService.log("[METRICS]" + metricsJson);
+
+        String testSummary = testResult != null && testResult.content() != null ? testResult.content() : "";
+        String finalReport = "### Stage 2 — Code Implementation\n" + codeSummary
+                + "\n\n### Stage 3 — Test Verification\n" + testSummary;
+        sseService.log("[DONE]" + finalReport);
+    }
+
+    private void emitMetricsAndDone(String executionId, long startedAt, Result<String> result, boolean planReady) throws Exception {
+        long durationMs = System.currentTimeMillis() - startedAt;
+        ExecutionMetrics metrics = ExecutionMetrics.from(
+                durationMs,
+                budgetGuard,
+                result != null ? result.tokenUsage() : null,
+                result != null ? result.finishReason() : null,
+                properties.getBudget()
+        );
+
+        String metricsJson = objectMapper.writeValueAsString(metrics);
+        System.out.println("[TELEMETRY][" + executionId + "] " + metricsJson);
+        sseService.log("[METRICS]" + metricsJson);
+        if (planReady) {
+            sseService.log("[PLAN_READY]");
+        }
+        sseService.log("[DONE]" + (result != null && result.content() != null ? result.content() : ""));
+    }
+
+    private int tokenCount(Result<String> result, boolean input) {
+        if (result == null || result.tokenUsage() == null) {
+            return 0;
+        }
+        Integer count = input ? result.tokenUsage().inputTokenCount() : result.tokenUsage().outputTokenCount();
+        return count == null ? 0 : count;
+    }
+
+    private String buildStageSessionId(String baseId, String stageSuffix) {
+        String candidate = baseId + "_" + stageSuffix;
+        if (candidate.length() <= 64) {
+            return candidate;
+        }
+        int maxBaseLen = 64 - stageSuffix.length() - 1;
+        return baseId.substring(0, maxBaseLen) + "_" + stageSuffix;
     }
 
     @GetMapping("/file")

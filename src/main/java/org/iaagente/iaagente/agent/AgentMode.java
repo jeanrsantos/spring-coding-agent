@@ -4,6 +4,8 @@ import java.util.Locale;
 
 public enum AgentMode {
     AUTO,
+    PIPELINE,
+    PIPELINE_RUN,
     PLAN,
     CODE,
     TEST;
@@ -16,7 +18,7 @@ public enum AgentMode {
             return AgentMode.valueOf(rawMode.trim().toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException(
-                    "Invalid mode '" + rawMode + "'. Allowed values: AUTO, PLAN, CODE, TEST."
+                    "Invalid mode '" + rawMode + "'. Allowed values: AUTO, PIPELINE, PIPELINE_RUN, PLAN, CODE, TEST."
             );
         }
     }

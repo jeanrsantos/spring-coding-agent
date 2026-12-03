@@ -55,16 +55,17 @@ public class PromptComposer {
 
     private String phaseDirective(AgentMode mode) {
         return switch (mode) {
-            case PLAN -> "\n\n=== ACTIVE EXECUTION MODE: PLAN (READ-ONLY) ===\n"
+            case PLAN, PIPELINE -> "\n\n=== ACTIVE EXECUTION MODE: STAGE 1 — PLAN (READ-ONLY) ===\n"
                     + "- You are running in strict READ-ONLY planning mode; write, build, and shell tools are disabled.\n"
                     + "- Inspect only the files needed to understand the request and produce a concise, actionable implementation plan listing exact target files, changes, and 'Recommended maxToolCalls: N'.";
-            case CODE -> "\n\n=== ACTIVE EXECUTION MODE: CODE (IMPLEMENTATION) ===\n"
-                    + "- Focus strictly on implementing the production source code changes and verifying compilation via `runMavenCompile`.\n"
-                    + "- Do NOT write unit/integration tests in this phase unless explicitly instructed; tests will be handled in the dedicated TEST phase.";
-            case TEST -> "\n\n=== ACTIVE EXECUTION MODE: TEST (VERIFICATION) ===\n"
-                    + "- Focus strictly on writing or updating unit/integration tests for the current codebase and validating them with `runMavenTests`.\n"
+            case CODE -> "\n\n=== ACTIVE EXECUTION MODE: STAGE 2 — CODE (IMPLEMENTATION) ===\n"
+                    + "- Focus strictly on implementing the production source code changes described in the approved plan and verifying compilation via `runMavenCompile`.\n"
+                    + "- Do NOT write unit/integration tests in this phase; tests will run automatically in Stage 3 (TEST).\n"
+                    + "- Return a concise list of all created/modified files and key class/method signatures for Stage 3.";
+            case TEST -> "\n\n=== ACTIVE EXECUTION MODE: STAGE 3 — TEST (VERIFICATION) ===\n"
+                    + "- Focus strictly on writing or updating unit/integration tests for the files implemented in Stage 2 and validating them with `runMavenTests`.\n"
                     + "- Avoid modifying production code unless a genuine bug is exposed by a failing test.";
-            case AUTO -> "";
+            case AUTO, PIPELINE_RUN -> "";
         };
     }
 

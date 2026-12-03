@@ -354,6 +354,29 @@
         }
         .mode-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
+        .plan-approval-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-top: 14px;
+            padding: 12px 14px;
+            border-radius: var(--radius-md);
+            background: var(--accent-soft);
+            border: 1px solid rgba(91, 141, 239, 0.35);
+        }
+        .plan-approval-text {
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--text-primary);
+        }
+        .plan-approval-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
         .voice-status {
             font-size: 12px;
             color: var(--text-muted);
@@ -1051,10 +1074,8 @@
                     <option value="pt-BR">PT-BR</option>
                 </select>
                 <div class="mode-group" id="modeGroup" role="group" aria-label="Execution mode">
-                    <button type="button" class="mode-btn active" data-mode="AUTO" onclick="selectMode('AUTO')" title="Full autonomous mode (read, code, build, test)">Auto</button>
-                    <button type="button" class="mode-btn" data-mode="PLAN" onclick="selectMode('PLAN')" title="Strict read-only planning mode (write/build tools disabled)">Plan</button>
-                    <button type="button" class="mode-btn" data-mode="CODE" onclick="selectMode('CODE')" title="Production code implementation + compile">Code</button>
-                    <button type="button" class="mode-btn" data-mode="TEST" onclick="selectMode('TEST')" title="Unit/integration test creation + runMavenTests">Test</button>
+                    <button type="button" class="mode-btn active" data-mode="PIPELINE" onclick="selectMode('PIPELINE')" title="Automated 3-stage pipeline: Plan (Read-Only) → Approve → Code → Test">Pipeline</button>
+                    <button type="button" class="mode-btn" data-mode="AUTO" onclick="selectMode('AUTO')" title="Direct single-pass execution for quick questions or small edits">Direct</button>
                 </div>
                 <span id="voiceStatus" class="voice-status"></span>
             </div>
@@ -1180,7 +1201,10 @@
 <script>
     let workspacesList = ["workspace"];
     let currentExecutionId = null;
-    let selectedMode = "AUTO";
+    let selectedMode = "PIPELINE";
+    let pendingPipelineTask = null;
+    let pendingApprovedPlan = null;
+    let planReadyFlag = false;
     let eventSource = null;
     let lastFinalText = "";
     let lastMetrics = null;
@@ -1818,15 +1842,23 @@
         executeTask('Continue from where you stopped and complete the remaining steps.');
     }
 
-    async function executeTask(overridePrompt = null) {
+    async function executeTask(overridePrompt = null, overrideMode = null, approvedPlan = null) {
         stopVoiceInput();
         const promptInput = (overridePrompt !== null ? overridePrompt : document.getElementById('promptInput').value).trim();
         if (!promptInput) return;
+        const effectiveMode = overrideMode || selectedMode;
         lastMetrics = null;
+        planReadyFlag = false;
 
-        const payloadText = workspacesList.length > 0
-            ? `[TARGET WORKSPACE DIRECTORIES]\n${workspacesList.join('\n')}\n\n[TASK]\n${promptInput}`
-            : promptInput;
+        const payloadText = (overridePrompt !== null && overridePrompt.startsWith('[TARGET WORKSPACE DIRECTORIES]'))
+            ? overridePrompt
+            : (workspacesList.length > 0
+                ? `[TARGET WORKSPACE DIRECTORIES]\n${workspacesList.join('\n')}\n\n[TASK]\n${promptInput}`
+                : promptInput);
+
+        if (effectiveMode === 'PIPELINE') {
+            pendingPipelineTask = payloadText;
+        }
 
         setControlsDisabled(true);
         document.getElementById('btnStop').classList.add('show');
@@ -1844,8 +1876,9 @@
         currentTurn = createTurnBlock();
         setStatus('loading', 'Agent running...');
 
-        const payload = { prompt: payloadText, mode: selectedMode };
+        const payload = { prompt: payloadText, mode: effectiveMode };
         if (currentExecutionId) payload.executionId = currentExecutionId;
+        if (approvedPlan) payload.plan = approvedPlan;
         const maxCallsVal = parseInt(document.getElementById('maxToolCallsInput').value, 10);
         const effectiveMax = (!isNaN(maxCallsVal) && maxCallsVal >= 1) ? maxCallsVal : 25;
         payload.maxToolCalls = effectiveMax;
@@ -1877,8 +1910,10 @@
                     handleProgressEvent(msg.replace("[PROGRESS]", "").trim());
                 } else if (msg.startsWith("[METRICS]")) {
                     renderMetrics(msg.replace("[METRICS]", "").trim());
+                } else if (msg === "[PLAN_READY]") {
+                    planReadyFlag = true;
                 } else if (msg.startsWith("[DONE]")) {
-                    setStatus('success', 'Completed');
+                    setStatus('success', planReadyFlag ? 'Plan Ready — Awaiting Approval' : 'Completed');
                     const elapsedMs = lastMetrics ? lastMetrics.durationMs : (executionStartTime ? Date.now() - executionStartTime : 0);
                     if (currentTurn) {
                         currentTurn.workedLabel.textContent = `Worked for ${formatDurationHuman(elapsedMs)}`;
@@ -1892,10 +1927,27 @@
                     block.innerHTML = renderMarkdownLite(lastFinalText);
                     if (currentTurn) currentTurn.turnEl.appendChild(block);
                     else resultBody.appendChild(block);
+
+                    if (planReadyFlag) {
+                        pendingApprovedPlan = lastFinalText;
+                        const suggested = extractRecommendedCalls(lastFinalText);
+                        if (suggested) document.getElementById('maxToolCallsInput').value = suggested;
+                        const approvalBar = document.createElement('div');
+                        approvalBar.className = 'plan-approval-bar';
+                        approvalBar.innerHTML = `<span class="plan-approval-text">Stage 1 (Plan) complete. Ready to automatically execute Stage 2 (Code) → Stage 3 (Test)?</span>`
+                            + `<div class="plan-approval-actions">`
+                            + `<button type="button" class="ghost-btn" onclick="this.closest('.plan-approval-bar').remove()">Revise</button>`
+                            + `<button type="button" class="primary-btn" onclick="approveAndRunPipeline(this)">Approve & Run Code → Test</button>`
+                            + `</div>`;
+                        if (currentTurn) currentTurn.turnEl.appendChild(approvalBar);
+                        else resultBody.appendChild(approvalBar);
+                    }
+
                     resultBody.scrollTop = resultBody.scrollHeight;
                     const snapshotMetrics = lastMetrics;
+                    const wasPlanReady = planReadyFlag;
                     finishSession();
-                    if (snapshotMetrics && snapshotMetrics.budgetExceeded) {
+                    if (!wasPlanReady && snapshotMetrics && snapshotMetrics.budgetExceeded) {
                         const recommended = extractRecommendedCalls(lastFinalText);
                         openBudgetModal(snapshotMetrics, recommended);
                     }
@@ -1924,6 +1976,12 @@
             resultBody.appendChild(block);
             finishSession();
         }
+    }
+
+    function approveAndRunPipeline(btnEl) {
+        const bar = btnEl.closest('.plan-approval-bar');
+        if (bar) bar.remove();
+        executeTask(pendingPipelineTask || 'Implement the approved plan and run tests.', 'PIPELINE_RUN', pendingApprovedPlan);
     }
 
     function setControlsDisabled(disabled) {

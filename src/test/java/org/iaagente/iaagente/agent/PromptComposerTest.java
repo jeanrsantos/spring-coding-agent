@@ -84,9 +84,9 @@ class PromptComposerTest {
                 new DefaultResourceLoader()
         );
 
-        assertTrue(composer.composeSystemMessage(AgentMode.PLAN).contains("ACTIVE EXECUTION MODE: PLAN (READ-ONLY)"));
-        assertTrue(composer.composeSystemMessage(AgentMode.CODE).contains("ACTIVE EXECUTION MODE: CODE (IMPLEMENTATION)"));
-        assertTrue(composer.composeSystemMessage(AgentMode.TEST).contains("ACTIVE EXECUTION MODE: TEST (VERIFICATION)"));
+        assertTrue(composer.composeSystemMessage(AgentMode.PLAN).contains("STAGE 1 — PLAN (READ-ONLY)"));
+        assertTrue(composer.composeSystemMessage(AgentMode.CODE).contains("STAGE 2 — CODE (IMPLEMENTATION)"));
+        assertTrue(composer.composeSystemMessage(AgentMode.TEST).contains("STAGE 3 — TEST (VERIFICATION)"));
         assertEquals(AgentMode.AUTO, AgentMode.parseOrDefault(null));
         assertEquals(AgentMode.PLAN, AgentMode.parseOrDefault("plan"));
         assertThrows(IllegalArgumentException.class, () -> AgentMode.parseOrDefault("UNKNOWN_MODE"));
