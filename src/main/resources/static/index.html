@@ -1153,7 +1153,7 @@
     let sessionTotals = createEmptySessionTotals();
     let liveTimerInterval = null;
     let executionStartTime = null;
-    let liveProgress = { toolCalls: 0, maxToolCalls: 25, truncatedResponses: 0 };
+    let liveProgress = { toolCalls: 0, maxToolCalls: 25, readCalls: 0, maxReadCalls: 40, truncatedResponses: 0 };
     let currentTurn = null;
     let lastPreviewContent = "";
 
@@ -1623,7 +1623,7 @@
     function startLiveMetrics(maxCalls) {
         stopLiveMetrics();
         executionStartTime = Date.now();
-        liveProgress = { toolCalls: 0, maxToolCalls: maxCalls, truncatedResponses: 0 };
+        liveProgress = { toolCalls: 0, maxToolCalls: maxCalls, readCalls: 0, maxReadCalls: 40, truncatedResponses: 0 };
         renderLiveMetricsBar();
         liveTimerInterval = setInterval(renderLiveMetricsBar, 250);
     }
@@ -1644,7 +1644,8 @@
         }
         let html = ''
             + `<span class="metric-chip">Latency <strong>${elapsedSec}s</strong></span>`
-            + `<span class="metric-chip">Calls <strong>${liveProgress.toolCalls} / ${liveProgress.maxToolCalls}</strong></span>`
+            + `<span class="metric-chip">Actions <strong>${liveProgress.toolCalls} / ${liveProgress.maxToolCalls}</strong></span>`
+            + `<span class="metric-chip">Reads <strong>${liveProgress.readCalls} / ${liveProgress.maxReadCalls}</strong></span>`
             + `<span class="metric-chip">Tokens <strong>live...</strong></span>`;
         if (liveProgress.truncatedResponses > 0) {
             html += `<span class="metric-chip warn">Truncated: ${liveProgress.truncatedResponses}</span>`;
@@ -1658,6 +1659,8 @@
             const p = JSON.parse(rawJson);
             liveProgress.toolCalls = p.toolCalls ?? liveProgress.toolCalls;
             liveProgress.maxToolCalls = p.maxToolCalls ?? liveProgress.maxToolCalls;
+            liveProgress.readCalls = p.readCalls ?? liveProgress.readCalls;
+            liveProgress.maxReadCalls = p.maxReadCalls ?? liveProgress.maxReadCalls;
             liveProgress.truncatedResponses = p.truncatedResponses ?? liveProgress.truncatedResponses;
             renderLiveMetricsBar();
         } catch (e) {
@@ -1685,7 +1688,8 @@
             const cost = Number(m.estimatedCostUsd || 0).toFixed(6);
             let html = ''
                 + `<span class="metric-chip">Latency <strong>${seconds}s</strong></span>`
-                + `<span class="metric-chip">Calls <strong>${m.toolCalls}</strong></span>`
+                + `<span class="metric-chip">Actions <strong>${m.toolCalls}</strong></span>`
+                + `<span class="metric-chip">Reads <strong>${m.readCalls || 0}</strong></span>`
                 + `<span class="metric-chip">Tokens <strong>${m.inputTokens}</strong> in / <strong>${m.outputTokens}</strong> out</span>`
                 + `<span class="metric-chip">Est. Cost <strong>$${cost}</strong></span>`;
             if (sessionTotals.turns > 1) {

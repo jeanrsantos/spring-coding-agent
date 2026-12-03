@@ -49,7 +49,7 @@ public class CodeNavigationTools {
     @Tool("Searches code snippets semantically based on intent or business rule using local RAG embeddings.")
     public String searchCodeByIntent(@P("Semantic description of what you are looking for") String intent) {
         try {
-            budgetGuard.recordToolCallOrThrow("searchCodeByIntent");
+            budgetGuard.recordReadCallOrThrow("searchCodeByIntent");
             var embedding = embeddingModel.embed(intent).content();
             List<EmbeddingMatch<TextSegment>> matches = embeddingStore.findRelevant(embedding, 3, 0.7);
 
@@ -74,7 +74,7 @@ public class CodeNavigationTools {
     @Tool("Searches for an exact text string across authorized sandbox files when semantic search is not enough.")
     public String searchExactText(@P("Exact text to search for") String query) {
         try {
-            budgetGuard.recordToolCallOrThrow("searchExactText");
+            budgetGuard.recordReadCallOrThrow("searchExactText");
         } catch (ExecutionBudgetGuard.BudgetExceededException e) {
             sse.log("FinOps circuit breaker: " + e.getMessage());
             return "BUDGET LIMIT REACHED: " + e.getMessage();
@@ -115,7 +115,7 @@ public class CodeNavigationTools {
     @Tool("Parses a Java file's AST inside the sandbox and returns only its method signatures.")
     public String listClassMethods(@P("Path to the Java source file") String filePath) {
         try {
-            budgetGuard.recordToolCallOrThrow("listClassMethods");
+            budgetGuard.recordReadCallOrThrow("listClassMethods");
             Path path = sandboxGuard.validatePath(filePath);
             if (!Files.exists(path) || !Files.isRegularFile(path)) {
                 return "File not found: " + path;

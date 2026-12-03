@@ -115,7 +115,8 @@ class AgentMiniEvalSuiteTest {
 
         String methods = navigationTools.listClassMethods(srcDir.resolve("OrderCalculator.java").toString());
         assertTrue(methods.contains("public BigDecimal subtotal(BigDecimal unitPrice, int quantity)"), methods);
-        assertEquals(2, budgetGuard.getToolCalls());
+        assertEquals(2, budgetGuard.getReadCalls());
+        assertEquals(0, budgetGuard.getToolCalls());
     }
 
     @Test
@@ -225,7 +226,8 @@ class AgentMiniEvalSuiteTest {
                 properties.getBudget()
         );
 
-        assertEquals(3, metrics.toolCalls());
+        assertEquals(1, metrics.toolCalls());
+        assertEquals(2, metrics.readCalls());
         assertEquals(5_000, metrics.totalTokens());
         assertFalse(metrics.budgetExceeded());
         assertTrue(metrics.estimatedCostUsd() > 0.0 && metrics.estimatedCostUsd() < 0.01);

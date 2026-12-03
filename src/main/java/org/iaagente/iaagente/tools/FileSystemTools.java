@@ -35,7 +35,7 @@ public class FileSystemTools {
     @Tool("Lists all files in an authorized directory to understand the project structure, automatically ignoring build artifacts and sensitive files.")
     public String listProjectStructure(@P("Absolute or relative path to the target directory") String directory) {
         try {
-            budgetGuard.recordToolCallOrThrow("listProjectStructure");
+            budgetGuard.recordReadCallOrThrow("listProjectStructure");
             Path rootPath = sandboxGuard.validateExistingDirectory(directory);
             try (Stream<Path> stream = Files.walk(rootPath)) {
                 String structure = stream.filter(Files::isRegularFile)
@@ -63,7 +63,7 @@ public class FileSystemTools {
     @Tool("Reads the full source code of a file inside the sandbox, returning numbered lines.")
     public String readFile(@P("File path") String filePath) {
         try {
-            budgetGuard.recordToolCallOrThrow("readFile");
+            budgetGuard.recordReadCallOrThrow("readFile");
             Path path = sandboxGuard.validatePath(filePath);
             if (!Files.exists(path) || !Files.isRegularFile(path)) {
                 return "File not found: " + path;
@@ -93,7 +93,7 @@ public class FileSystemTools {
             @P("1-based end line (inclusive)") int endLine
     ) {
         try {
-            budgetGuard.recordToolCallOrThrow("readFileRange");
+            budgetGuard.recordReadCallOrThrow("readFileRange");
             Path path = sandboxGuard.validatePath(filePath);
             if (!Files.exists(path) || !Files.isRegularFile(path)) {
                 return "File not found: " + path;

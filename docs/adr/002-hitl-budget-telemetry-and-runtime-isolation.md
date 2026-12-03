@@ -28,10 +28,14 @@ After deploying the FinOps circuit breaker (`ADR-001`), real end-to-end tests on
    - Session IDs follow `yyyy-MM-dd_HH-mm-ss_<task-slug>_<4-hex>` (strictly compliant with `WorkspaceSandboxGuard`'s `^[a-zA-Z0-9_-]{1,64}$`), enabling instant chronological lookup in `agent_workspace_states/`.
 4. **Zero-Setup Toolchain Fallback in `BuildTools`:**
    - Both `runMavenCompile` and `runTerminalCommand` (`mvn ...` / `./mvnw ...`) automatically fall back to the host repository's absolute Maven wrapper and inject `JAVA_HOME/bin` into `PATH`, enforcing UTF-8 (`chcp 65001`) on Windows.
+5. **Split Read vs. Action Budgets (`maxReadCallsPerTask` vs. `maxToolCallsPerTask`):**
+   - Parallel tool calling allows an LLM to read 10–16 files in a **single API round-trip** (~1x input token cost vs. ~8x for sequential reads). Counting those reads against the same budget as state-mutating/build actions prematurely triggered the circuit breaker before implementation even began.
+   - Read/navigation tools (`readFile`, `readFileRange`, `listProjectStructure`, `searchCodeByIntent`, `searchExactText`, `listClassMethods`) now use a dedicated read budget (default `40`), preserving the main action budget (`25`) for writes, builds, tests, and terminal commands.
 
 ---
 
 ## Empirical Validation & Known Limitations
 
 - **Verified End-to-End Result:** In a live multi-turn verification on `deepseek-flash`, the agent compiled a full Spring Boot CRUD project, diagnosed a ByteBuddy/JDK compatibility issue, passed **43/43 tests**, ran a live HTTP smoke test on port `8081`, and shut down the test process cleanly — at a total turn cost of **$0.021 USD** (down ~96% from the $0.68 unbounded Week 1 incident).
-- **Known Limitation (Security Boundary for Multi-Tenant Production):** While `WorkspaceSandboxGuard` deterministically enforces filesystem boundaries and `BuildTools` blocks destructive command fragments, `runTerminalCommand` executes in the host OS user context (allowing local dev workflows like spawning a test server). For multi-tenant production deployments, terminal execution should be isolated inside ephemeral, network-restricted containers.
+- **Known Limitation — Large Codebase Scaling (Planned for Project 2 in Python):** Parallel full-project reads work well for small repositories (~15–25 files), but do **not** scale to enterprise codebases with 500+ files. In **Project 2 (Python + PostgreSQL `pgvector` + BM25 + RRF Hybrid Codebase RAG)**, discovery will transition to progressive hybrid retrieval with incremental re-indexing so the agent retrieves only the exact relevant code chunks rather than reading whole repositories.
+- **Known Limitation — Runtime Isolation for Multi-Tenant Production:** While `WorkspaceSandboxGuard` deterministically enforces filesystem boundaries and `BuildTools` blocks destructive command fragments, `runTerminalCommand` executes in the host OS user context (allowing local dev workflows like spawning a test server). For multi-tenant production deployments, terminal execution should be isolated inside ephemeral, network-restricted containers.

@@ -7,6 +7,7 @@ import org.iaagente.iaagente.config.AgentProperties;
 public record ExecutionMetrics(
         long durationMs,
         int toolCalls,
+        int readCalls,
         int truncatedResponses,
         int inputTokens,
         int outputTokens,
@@ -36,6 +37,7 @@ public record ExecutionMetrics(
         return new ExecutionMetrics(
                 Math.max(0L, durationMs),
                 budgetGuard.getToolCalls(),
+                budgetGuard.getReadCalls(),
                 budgetGuard.getTruncatedResponses(),
                 inTokens,
                 outTokens,

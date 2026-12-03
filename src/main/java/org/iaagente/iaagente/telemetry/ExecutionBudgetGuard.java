@@ -41,33 +41,61 @@ public class ExecutionBudgetGuard {
 
     public int recordToolCallOrThrow(String toolName) {
         ExecutionState state = getOrInitState();
-        int maxCalls = state.maxToolCallsOverride != null
-                ? state.maxToolCallsOverride
-                : properties.getBudget().getMaxToolCallsPerTask();
+        int maxCalls = effectiveMaxActionCalls(state);
         int nextCount = state.toolCalls + 1;
 
         if (maxCalls > 0 && nextCount > maxCalls) {
             state.budgetExceeded = true;
             throw new BudgetExceededException(
-                    "Tool call circuit breaker triggered on '" + toolName
-                            + "': reached maximum of " + maxCalls + " tool calls for this task. "
+                    "Action circuit breaker triggered on '" + toolName
+                            + "': reached maximum of " + maxCalls + " write/build actions for this task. "
                             + "Stop calling tools, summarize progress, and suggest the recommended maxToolCalls needed to finish."
             );
         }
 
         state.toolCalls = nextCount;
-        emitProgress(state, maxCalls);
+        emitProgress(state);
         return nextCount;
     }
 
-    private void emitProgress(ExecutionState state, int maxCalls) {
+    public int recordReadCallOrThrow(String toolName) {
+        ExecutionState state = getOrInitState();
+        int maxReads = properties.getBudget().getMaxReadCallsPerTask();
+        int nextCount = state.readCalls + 1;
+
+        if (maxReads > 0 && nextCount > maxReads) {
+            state.budgetExceeded = true;
+            throw new BudgetExceededException(
+                    "Read circuit breaker triggered on '" + toolName
+                            + "': reached maximum of " + maxReads + " read/search calls for this task. "
+                            + "Stop reading files and proceed with implementation or summarize blockers."
+            );
+        }
+
+        state.readCalls = nextCount;
+        emitProgress(state);
+        return nextCount;
+    }
+
+    private int effectiveMaxActionCalls(ExecutionState state) {
+        return state.maxToolCallsOverride != null
+                ? state.maxToolCallsOverride
+                : properties.getBudget().getMaxToolCallsPerTask();
+    }
+
+    private void emitProgress(ExecutionState state) {
         if (sseService == null) {
             return;
         }
         long elapsedMs = Math.max(0L, System.currentTimeMillis() - state.startedAtMs);
         String payload = String.format(
-                "[PROGRESS]{\"toolCalls\":%d,\"maxToolCalls\":%d,\"elapsedMs\":%d,\"truncatedResponses\":%d}",
-                state.toolCalls, maxCalls, elapsedMs, state.truncatedResponses
+                "[PROGRESS]{\"toolCalls\":%d,\"maxToolCalls\":%d,\"readCalls\":%d,\"maxReadCalls\":%d,\"elapsedMs\":%d,\"truncatedResponses\":%d}",
+                state.toolCalls,
+                effectiveMaxActionCalls(state),
+                state.readCalls,
+                properties.getBudget().getMaxReadCallsPerTask(),
+                elapsedMs,
+                state.truncatedResponses
         );
         sseService.log(payload);
     }
@@ -114,6 +142,11 @@ public class ExecutionBudgetGuard {
         return state == null ? 0 : state.toolCalls;
     }
 
+    public int getReadCalls() {
+        ExecutionState state = STATE.get();
+        return state == null ? 0 : state.readCalls;
+    }
+
     public boolean isBudgetExceeded() {
         ExecutionState state = STATE.get();
         return state != null && state.budgetExceeded;
@@ -153,6 +186,7 @@ public class ExecutionBudgetGuard {
     private static class ExecutionState {
         long startedAtMs = System.currentTimeMillis();
         int toolCalls = 0;
+        int readCalls = 0;
         int truncatedResponses = 0;
         boolean budgetExceeded = false;
         Integer maxToolCallsOverride = null;

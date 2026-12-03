@@ -215,6 +215,7 @@ public class AgentProperties {
 
     public static class Budget {
         private int maxToolCallsPerTask = 25;
+        private int maxReadCallsPerTask = 40;
         private int maxToolOutputChars = 8000;
         private int maxSourceFileChars = 50000;
         private double inputCostPerMillionUsd = 0.15;
@@ -226,6 +227,14 @@ public class AgentProperties {
 
         public void setMaxToolCallsPerTask(int maxToolCallsPerTask) {
             this.maxToolCallsPerTask = maxToolCallsPerTask;
+        }
+
+        public int getMaxReadCallsPerTask() {
+            return maxReadCallsPerTask;
+        }
+
+        public void setMaxReadCallsPerTask(int maxReadCallsPerTask) {
+            this.maxReadCallsPerTask = maxReadCallsPerTask;
         }
 
         public int getMaxToolOutputChars() {

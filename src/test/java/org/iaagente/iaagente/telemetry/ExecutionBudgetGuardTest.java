@@ -95,7 +95,7 @@ class ExecutionBudgetGuardTest {
     }
 
     @Test
-    @DisplayName("circuit breaker blocks tool execution after maxToolCallsPerTask and logs SSE warning")
+    @DisplayName("circuit breaker enforces split read and action budgets independently")
     void shouldTriggerCircuitBreakerInToolsWhenLimitExceeded() throws Exception {
         Path workspace = tempRoot.resolve("workspace");
         Files.createDirectories(workspace);
@@ -105,6 +105,7 @@ class ExecutionBudgetGuardTest {
         AgentProperties properties = new AgentProperties();
         properties.getSandbox().setAllowedPaths(List.of(workspace.toString()));
         properties.getBudget().setMaxToolCallsPerTask(2);
+        properties.getBudget().setMaxReadCallsPerTask(2);
 
         budgetGuard = new ExecutionBudgetGuard(properties);
         budgetGuard.startExecution();
@@ -112,15 +113,17 @@ class ExecutionBudgetGuardTest {
         SseService sse = mock(SseService.class);
         FileSystemTools tools = new FileSystemTools(new WorkspaceSandboxGuard(properties), sse, budgetGuard);
 
+        // Reads consume read budget without touching action budget
         tools.readFile(file.toString());
         tools.listProjectStructure(workspace.toString());
-        assertEquals(2, budgetGuard.getToolCalls());
+        assertEquals(2, budgetGuard.getReadCalls());
+        assertEquals(0, budgetGuard.getToolCalls());
         assertFalse(budgetGuard.isBudgetExceeded());
 
-        String call3 = tools.readFile(file.toString());
-        assertTrue(call3.startsWith("BUDGET LIMIT REACHED:"), call3);
+        // 3rd read triggers read circuit breaker
+        String read3 = tools.readFile(file.toString());
+        assertTrue(read3.startsWith("BUDGET LIMIT REACHED:"), read3);
         assertTrue(budgetGuard.isBudgetExceeded());
-        assertEquals(2, budgetGuard.getToolCalls());
         verify(sse).log(contains("FinOps circuit breaker"));
     }
 
