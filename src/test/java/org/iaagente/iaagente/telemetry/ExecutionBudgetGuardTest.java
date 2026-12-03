@@ -123,4 +123,21 @@ class ExecutionBudgetGuardTest {
         assertEquals(2, budgetGuard.getToolCalls());
         verify(sse).log(contains("FinOps circuit breaker"));
     }
+
+    @Test
+    @DisplayName("startExecution accepts a per-task maxToolCalls override")
+    void shouldHonorPerTaskMaxToolCallsOverride() {
+        AgentProperties properties = new AgentProperties();
+        properties.getBudget().setMaxToolCallsPerTask(25);
+
+        budgetGuard = new ExecutionBudgetGuard(properties);
+        budgetGuard.startExecution(1);
+
+        assertEquals(1, budgetGuard.recordToolCallOrThrow("listProjectStructure"));
+        assertThrows(
+                ExecutionBudgetGuard.BudgetExceededException.class,
+                () -> budgetGuard.recordToolCallOrThrow("readFile")
+        );
+        assertTrue(budgetGuard.isBudgetExceeded());
+    }
 }

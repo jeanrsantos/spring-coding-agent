@@ -109,6 +109,12 @@ class WorkspaceSandboxAdversarialTest {
                 "executionId", "../../etc/passwd"
         ));
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
+
+        ResponseEntity<Map<String, String>> invalidBudget = controller.executeTask(Map.of(
+                "prompt", "list files",
+                "maxToolCalls", 999
+        ));
+        assertEquals(HttpStatus.BAD_REQUEST, invalidBudget.getStatusCode());
         assertNotNull(response.getBody());
         assertTrue(response.getBody().containsKey("error"));
 

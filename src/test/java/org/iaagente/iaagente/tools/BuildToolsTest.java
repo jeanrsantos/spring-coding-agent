@@ -67,11 +67,14 @@ class BuildToolsTest {
     }
 
     @Test
-    @DisplayName("runTerminalCommand executes harmless command inside authorized workspace")
+    @DisplayName("runTerminalCommand executes harmless command and exposes JAVA_HOME/bin in PATH")
     void shouldExecuteSafeCommandInsideWorkspace() {
         String output = buildTools.runTerminalCommand("echo sandbox-ok", workspace.toString());
 
         assertTrue(output.contains("exit code 0"), output);
         assertTrue(output.contains("sandbox-ok"), output);
+
+        String javaVersion = buildTools.runTerminalCommand("java -version", workspace.toString());
+        assertTrue(javaVersion.contains("exit code 0"), javaVersion);
     }
 }

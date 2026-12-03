@@ -52,13 +52,15 @@ public class AgentController {
     }
 
     @PostMapping("/execute")
-    public ResponseEntity<Map<String, String>> executeTask(@RequestBody Map<String, String> request) {
-        String prompt = request.get("prompt");
+    public ResponseEntity<Map<String, String>> executeTask(@RequestBody Map<String, Object> request) {
+        Object promptObj = request.get("prompt");
+        String prompt = promptObj == null ? null : promptObj.toString();
         if (prompt == null || prompt.isBlank()) {
             return ResponseEntity.badRequest().body(Map.of("error", "Field 'prompt' is required."));
         }
 
-        String requestedId = request.get("executionId");
+        Object requestedIdObj = request.get("executionId");
+        String requestedId = requestedIdObj == null ? null : requestedIdObj.toString();
         String executionId;
         try {
             executionId = (requestedId == null || requestedId.isBlank())
@@ -68,6 +70,21 @@ public class AgentController {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }
 
+        Integer maxToolCallsOverride = null;
+        Object maxCallsObj = request.get("maxToolCalls");
+        if (maxCallsObj != null && !maxCallsObj.toString().isBlank()) {
+            try {
+                int parsed = Integer.parseInt(maxCallsObj.toString().trim());
+                if (parsed < 1 || parsed > 100) {
+                    return ResponseEntity.badRequest().body(Map.of("error", "Field 'maxToolCalls' must be between 1 and 100."));
+                }
+                maxToolCallsOverride = parsed;
+            } catch (NumberFormatException e) {
+                return ResponseEntity.badRequest().body(Map.of("error", "Field 'maxToolCalls' must be a valid integer."));
+            }
+        }
+
+        final Integer effectiveMaxToolCalls = maxToolCallsOverride;
         Thread workerThread = new Thread(() -> {
             try {
                 Thread.sleep(1500);
@@ -78,7 +95,7 @@ public class AgentController {
 
             activeThreads.put(executionId, Thread.currentThread());
             SseService.setContextId(executionId);
-            budgetGuard.startExecution();
+            budgetGuard.startExecution(effectiveMaxToolCalls);
             long startedAt = System.currentTimeMillis();
 
             try {

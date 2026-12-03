@@ -74,9 +74,13 @@ public class BuildTools {
             String mavenCmd = resolveMavenCommand(targetDir, isWindows);
 
             ProcessBuilder builder = new ProcessBuilder();
-            builder.command(isWindows ? "cmd.exe" : "sh", isWindows ? "/c" : "-c", mavenCmd + " clean compile");
+            if (isWindows) {
+                builder.command("cmd.exe", "/c", "chcp 65001 >nul && " + mavenCmd + " clean compile");
+            } else {
+                builder.command("sh", "-c", mavenCmd + " clean compile");
+            }
             builder.directory(targetDir.toFile());
-            builder.environment().put("JAVA_HOME", System.getProperty("java.home"));
+            injectJavaEnvironment(builder);
             builder.redirectErrorStream(true);
 
             Process process = builder.start();
@@ -162,8 +166,13 @@ public class BuildTools {
         try {
             boolean isWindows = System.getProperty("os.name").toLowerCase(Locale.ROOT).startsWith("windows");
             ProcessBuilder builder = new ProcessBuilder();
-            builder.command(isWindows ? "cmd.exe" : "sh", isWindows ? "/c" : "-c", sanitizedCommand);
+            if (isWindows) {
+                builder.command("cmd.exe", "/c", "chcp 65001 >nul && " + sanitizedCommand);
+            } else {
+                builder.command("sh", "-c", sanitizedCommand);
+            }
             builder.directory(targetDir.toFile());
+            injectJavaEnvironment(builder);
             builder.environment().put("CI", "true");
             builder.environment().put("NEXT_TELEMETRY_DISABLED", "1");
             builder.redirectErrorStream(true);
@@ -223,12 +232,33 @@ public class BuildTools {
     }
 
     private String resolveMavenCommand(Path targetDir, boolean isWindows) {
-        if (isWindows && Files.exists(targetDir.resolve("mvnw.cmd"))) {
-            return "mvnw.cmd";
+        String wrapperName = isWindows ? "mvnw.cmd" : "mvnw";
+        if (Files.exists(targetDir.resolve(wrapperName))) {
+            return isWindows ? "mvnw.cmd" : "./mvnw";
         }
-        if (!isWindows && Files.exists(targetDir.resolve("mvnw"))) {
-            return "./mvnw";
+        Path hostWrapper = Path.of(wrapperName).toAbsolutePath().normalize();
+        if (Files.exists(hostWrapper)) {
+            return "\"" + hostWrapper + "\"";
         }
         return "mvn";
+    }
+
+    private void injectJavaEnvironment(ProcessBuilder builder) {
+        String javaHome = System.getProperty("java.home");
+        if (javaHome == null || javaHome.isBlank()) {
+            return;
+        }
+        builder.environment().put("JAVA_HOME", javaHome);
+        String javaBin = Path.of(javaHome, "bin").toString();
+        String pathSeparator = System.getProperty("path.separator");
+
+        String pathKey = builder.environment().keySet().stream()
+                .filter(k -> k.equalsIgnoreCase("PATH"))
+                .findFirst()
+                .orElse("PATH");
+        String existingPath = builder.environment().getOrDefault(pathKey, "");
+        if (!existingPath.contains(javaBin)) {
+            builder.environment().put(pathKey, javaBin + pathSeparator + existingPath);
+        }
     }
 }

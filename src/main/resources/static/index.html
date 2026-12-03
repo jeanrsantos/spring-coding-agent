@@ -88,6 +88,17 @@
             font-size: 13px;
             cursor: pointer;
         }
+        .budget-control { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #8a93a5; }
+        .budget-input {
+            width: 64px;
+            background-color: var(--bg-dark);
+            border: 1px solid var(--border);
+            color: var(--text-title);
+            padding: 9px 8px;
+            border-radius: 6px;
+            font-size: 13px;
+            text-align: center;
+        }
         .btn-voice { background-color: #2c313a; border: 1px solid var(--border); color: var(--text-title); }
         .btn-voice:hover { background-color: #383e4a; }
         .btn-voice.recording { background-color: var(--error); color: #ffffff; border-color: var(--error); animation: pulse 1.2s infinite; }
@@ -172,6 +183,10 @@
                 </select>
                 <span id="voiceStatus" class="voice-status"></span>
             </div>
+            <label class="budget-control" title="Maximum tool calls allowed for this task (1-100)">
+                Max Calls:
+                <input id="maxToolCallsInput" class="budget-input" type="number" min="1" max="100" value="25" />
+            </label>
             <button id="btnStop" class="agent-btn btn-stop" onclick="stopTask()">Stop Execution</button>
             <button id="btnNewSession" class="agent-btn" style="background-color: var(--btn-neutral);" onclick="startNewSession()">New Session</button>
             <button id="btnSend" class="agent-btn" onclick="executeTask()">Run Task</button>
@@ -355,6 +370,8 @@
 
         const payload = { prompt: payloadText };
         if (currentExecutionId) payload.executionId = currentExecutionId;
+        const maxCallsVal = parseInt(document.getElementById('maxToolCallsInput').value, 10);
+        if (!isNaN(maxCallsVal) && maxCallsVal >= 1) payload.maxToolCalls = maxCallsVal;
 
         resultBody.textContent += "\nConnecting to SSE stream...\n";
 

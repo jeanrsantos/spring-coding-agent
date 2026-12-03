@@ -214,7 +214,7 @@ public class AgentProperties {
     }
 
     public static class Budget {
-        private int maxToolCallsPerTask = 15;
+        private int maxToolCallsPerTask = 25;
         private int maxToolOutputChars = 8000;
         private int maxSourceFileChars = 50000;
         private double inputCostPerMillionUsd = 0.15;

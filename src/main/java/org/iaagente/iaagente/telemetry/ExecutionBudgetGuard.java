@@ -15,7 +15,15 @@ public class ExecutionBudgetGuard {
     }
 
     public void startExecution() {
-        STATE.set(new ExecutionState());
+        startExecution(null);
+    }
+
+    public void startExecution(Integer maxToolCallsOverride) {
+        ExecutionState state = new ExecutionState();
+        if (maxToolCallsOverride != null && maxToolCallsOverride > 0) {
+            state.maxToolCallsOverride = maxToolCallsOverride;
+        }
+        STATE.set(state);
     }
 
     public void clear() {
@@ -24,7 +32,9 @@ public class ExecutionBudgetGuard {
 
     public int recordToolCallOrThrow(String toolName) {
         ExecutionState state = getOrInitState();
-        int maxCalls = properties.getBudget().getMaxToolCallsPerTask();
+        int maxCalls = state.maxToolCallsOverride != null
+                ? state.maxToolCallsOverride
+                : properties.getBudget().getMaxToolCallsPerTask();
         int nextCount = state.toolCalls + 1;
 
         if (maxCalls > 0 && nextCount > maxCalls) {
@@ -32,7 +42,7 @@ public class ExecutionBudgetGuard {
             throw new BudgetExceededException(
                     "Tool call circuit breaker triggered on '" + toolName
                             + "': reached maximum of " + maxCalls + " tool calls for this task. "
-                            + "Stop calling tools and return a concise summary of progress and any blockers."
+                            + "Stop calling tools, summarize progress, and suggest the recommended maxToolCalls needed to finish."
             );
         }
 
@@ -122,6 +132,7 @@ public class ExecutionBudgetGuard {
         int toolCalls = 0;
         int truncatedResponses = 0;
         boolean budgetExceeded = false;
+        Integer maxToolCallsOverride = null;
     }
 
     public static class BudgetExceededException extends RuntimeException {
