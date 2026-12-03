@@ -50,7 +50,7 @@ public class AgentProperties {
     public static class Llm {
         private String baseUrl = "https://api.deepseek.com";
         private String apiKey = "";
-        private String modelName = "deepseek-chat";
+        private String modelName = "deepseek-flash";
         private double temperature = 0.0;
         private int timeoutSeconds = 180;
         private int maxRetries = 0;
