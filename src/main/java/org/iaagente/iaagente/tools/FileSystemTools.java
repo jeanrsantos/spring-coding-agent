@@ -4,6 +4,7 @@ import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
 import org.iaagente.iaagente.security.WorkspaceSandboxGuard;
 import org.iaagente.iaagente.service.SseService;
+import org.iaagente.iaagente.telemetry.ExecutionBudgetGuard;
 import org.springframework.stereotype.Component;
 
 import java.nio.file.Files;
@@ -18,15 +19,22 @@ public class FileSystemTools {
 
     private final WorkspaceSandboxGuard sandboxGuard;
     private final SseService sse;
+    private final ExecutionBudgetGuard budgetGuard;
 
-    public FileSystemTools(WorkspaceSandboxGuard sandboxGuard, SseService sse) {
+    public FileSystemTools(
+            WorkspaceSandboxGuard sandboxGuard,
+            SseService sse,
+            ExecutionBudgetGuard budgetGuard
+    ) {
         this.sandboxGuard = sandboxGuard;
         this.sse = sse;
+        this.budgetGuard = budgetGuard;
     }
 
     @Tool("Lists all files in an authorized directory to understand the project structure, automatically ignoring build artifacts and sensitive files.")
     public String listProjectStructure(@P("Absolute or relative path to the target directory") String directory) {
         try {
+            budgetGuard.recordToolCallOrThrow("listProjectStructure");
             Path rootPath = sandboxGuard.validateExistingDirectory(directory);
             try (Stream<Path> stream = Files.walk(rootPath)) {
                 String structure = stream.filter(Files::isRegularFile)
@@ -34,8 +42,14 @@ public class FileSystemTools {
                         .map(path -> rootPath.relativize(path).toString().replace("\\", "/"))
                         .sorted()
                         .collect(Collectors.joining("\n"));
-                return structure.isEmpty() ? "No valid files found." : structure;
+                if (structure.isEmpty()) {
+                    return "No valid files found.";
+                }
+                return budgetGuard.truncateOutput(structure, "listProjectStructure");
             }
+        } catch (ExecutionBudgetGuard.BudgetExceededException e) {
+            sse.log("FinOps circuit breaker: " + e.getMessage());
+            return "BUDGET LIMIT REACHED: " + e.getMessage();
         } catch (SecurityException e) {
             sse.log("Sandbox blocked directory listing: " + e.getMessage());
             return "BLOCKED BY SANDBOX: " + e.getMessage();
@@ -47,6 +61,7 @@ public class FileSystemTools {
     @Tool("Reads the full source code of a file inside the sandbox, returning numbered lines.")
     public String readFile(@P("File path") String filePath) {
         try {
+            budgetGuard.recordToolCallOrThrow("readFile");
             Path path = sandboxGuard.validatePath(filePath);
             if (!Files.exists(path) || !Files.isRegularFile(path)) {
                 return "File not found: " + path;
@@ -56,7 +71,10 @@ public class FileSystemTools {
             for (int i = 0; i < lines.size(); i++) {
                 sb.append(String.format("%4d | %s\n", i + 1, lines.get(i)));
             }
-            return sb.toString();
+            return budgetGuard.truncateSourceFile(sb.toString(), "readFile:" + path.getFileName());
+        } catch (ExecutionBudgetGuard.BudgetExceededException e) {
+            sse.log("FinOps circuit breaker: " + e.getMessage());
+            return "BUDGET LIMIT REACHED: " + e.getMessage();
         } catch (SecurityException e) {
             sse.log("Sandbox blocked file read: " + e.getMessage());
             return "BLOCKED BY SANDBOX: " + e.getMessage();
@@ -72,6 +90,7 @@ public class FileSystemTools {
             @P("New replacement snippet") String newSnippet
     ) {
         try {
+            budgetGuard.recordToolCallOrThrow("replaceCodeSnippet");
             Path path = sandboxGuard.validatePath(filePath);
 
             if (!Files.exists(path)) {
@@ -94,6 +113,9 @@ public class FileSystemTools {
             Files.writeString(path, content.replace(normalizedOld, newSnippet));
             sse.log(String.format("Applied edit successfully to: %s", path));
             return String.format("Success: Snippet replaced in '%s'.", path);
+        } catch (ExecutionBudgetGuard.BudgetExceededException e) {
+            sse.log("FinOps circuit breaker: " + e.getMessage());
+            return "BUDGET LIMIT REACHED: " + e.getMessage();
         } catch (SecurityException e) {
             sse.log("Sandbox blocked file edit: " + e.getMessage());
             return "BLOCKED BY SANDBOX: " + e.getMessage();
@@ -110,6 +132,7 @@ public class FileSystemTools {
             @P("File content") String content
     ) {
         try {
+            budgetGuard.recordToolCallOrThrow("createFile");
             Path path = sandboxGuard.validatePath(filePath);
             sse.log("Creating new file: " + path);
 
@@ -120,6 +143,9 @@ public class FileSystemTools {
             Files.writeString(path, content);
             sse.log("File created successfully: " + path);
             return "Success: File created at " + path;
+        } catch (ExecutionBudgetGuard.BudgetExceededException e) {
+            sse.log("FinOps circuit breaker: " + e.getMessage());
+            return "BUDGET LIMIT REACHED: " + e.getMessage();
         } catch (SecurityException e) {
             sse.log("Sandbox blocked file creation: " + e.getMessage());
             return "BLOCKED BY SANDBOX: " + e.getMessage();
@@ -135,6 +161,7 @@ public class FileSystemTools {
             @P("Content to append") String additionalContent
     ) {
         try {
+            budgetGuard.recordToolCallOrThrow("appendToFile");
             Path path = sandboxGuard.validatePath(filePath);
             sse.log("Appending content to file: " + path);
 
@@ -144,6 +171,9 @@ public class FileSystemTools {
 
             Files.writeString(path, "\n" + additionalContent + "\n", StandardOpenOption.APPEND);
             return "Success: Content safely appended to " + path;
+        } catch (ExecutionBudgetGuard.BudgetExceededException e) {
+            sse.log("FinOps circuit breaker: " + e.getMessage());
+            return "BUDGET LIMIT REACHED: " + e.getMessage();
         } catch (SecurityException e) {
             sse.log("Sandbox blocked file append: " + e.getMessage());
             return "BLOCKED BY SANDBOX: " + e.getMessage();

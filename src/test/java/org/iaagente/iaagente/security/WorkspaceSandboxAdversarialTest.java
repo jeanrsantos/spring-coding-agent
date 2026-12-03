@@ -5,6 +5,7 @@ import org.iaagente.iaagente.config.AgentProperties;
 import org.iaagente.iaagente.config.LocalFileChatMemoryStore;
 import org.iaagente.iaagente.controller.AgentController;
 import org.iaagente.iaagente.service.SseService;
+import org.iaagente.iaagente.telemetry.ExecutionBudgetGuard;
 import org.iaagente.iaagente.tools.FileSystemTools;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -31,6 +32,7 @@ class WorkspaceSandboxAdversarialTest {
     private Path allowedWorkspace;
     private Path outsideFile;
     private WorkspaceSandboxGuard sandboxGuard;
+    private ExecutionBudgetGuard budgetGuard;
     private SseService sseService;
     private FileSystemTools fileSystemTools;
 
@@ -52,8 +54,10 @@ class WorkspaceSandboxAdversarialTest {
         properties.getSandbox().setMemoryDir(memoryDir.toString());
 
         sandboxGuard = new WorkspaceSandboxGuard(properties);
+        budgetGuard = new ExecutionBudgetGuard(properties);
+        budgetGuard.startExecution();
         sseService = mock(SseService.class);
-        fileSystemTools = new FileSystemTools(sandboxGuard, sseService);
+        fileSystemTools = new FileSystemTools(sandboxGuard, sseService, budgetGuard);
     }
 
     @Test
@@ -97,7 +101,7 @@ class WorkspaceSandboxAdversarialTest {
     @DisplayName("Scenario 3: rejects executionId/sessionId containing path traversal (../) in controller and memory store")
     void shouldRejectSessionIdWithPathTraversal() {
         CodeAgent codeAgent = mock(CodeAgent.class);
-        AgentController controller = new AgentController(codeAgent, sseService, sandboxGuard);
+        AgentController controller = new AgentController(codeAgent, sseService, sandboxGuard, budgetGuard);
 
         ResponseEntity<Map<String, String>> response = controller.executeTask(Map.of(
                 "prompt", "list files",

@@ -3,6 +3,7 @@ package org.iaagente.iaagente.controller;
 import org.iaagente.iaagente.agent.CodeAgent;
 import org.iaagente.iaagente.security.WorkspaceSandboxGuard;
 import org.iaagente.iaagente.service.SseService;
+import org.iaagente.iaagente.telemetry.ExecutionBudgetGuard;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -20,13 +21,20 @@ public class AgentController {
     private final CodeAgent codeAgent;
     private final SseService sseService;
     private final WorkspaceSandboxGuard sandboxGuard;
+    private final ExecutionBudgetGuard budgetGuard;
 
     private final Map<String, Thread> activeThreads = new ConcurrentHashMap<>();
 
-    public AgentController(CodeAgent codeAgent, SseService sseService, WorkspaceSandboxGuard sandboxGuard) {
+    public AgentController(
+            CodeAgent codeAgent,
+            SseService sseService,
+            WorkspaceSandboxGuard sandboxGuard,
+            ExecutionBudgetGuard budgetGuard
+    ) {
         this.codeAgent = codeAgent;
         this.sseService = sseService;
         this.sandboxGuard = sandboxGuard;
+        this.budgetGuard = budgetGuard;
     }
 
     @GetMapping(value = "/stream/{id}", produces = "text/event-stream")
@@ -62,6 +70,7 @@ public class AgentController {
 
             activeThreads.put(executionId, Thread.currentThread());
             SseService.setContextId(executionId);
+            budgetGuard.startExecution();
 
             try {
                 sseService.log("Starting agent reasoning...");
@@ -77,6 +86,7 @@ public class AgentController {
                 activeThreads.remove(executionId);
                 sseService.complete(executionId);
                 SseService.clearContext();
+                budgetGuard.clear();
             }
         });
 

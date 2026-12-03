@@ -9,6 +9,7 @@ import dev.langchain4j.store.embedding.EmbeddingStore;
 import org.iaagente.iaagente.config.AgentProperties;
 import org.iaagente.iaagente.security.WorkspaceSandboxGuard;
 import org.iaagente.iaagente.service.SseService;
+import org.iaagente.iaagente.telemetry.ExecutionBudgetGuard;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -60,8 +61,10 @@ class CodeNavigationToolsTest {
         embeddingStore = mock(EmbeddingStore.class);
         embeddingModel = mock(EmbeddingModel.class);
         SseService sse = mock(SseService.class);
+        ExecutionBudgetGuard budgetGuard = new ExecutionBudgetGuard(properties);
+        budgetGuard.startExecution();
 
-        navigationTools = new CodeNavigationTools(embeddingStore, embeddingModel, guard, sse);
+        navigationTools = new CodeNavigationTools(embeddingStore, embeddingModel, guard, sse, budgetGuard);
     }
 
     @Test

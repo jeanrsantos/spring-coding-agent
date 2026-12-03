@@ -11,6 +11,7 @@ import dev.langchain4j.store.embedding.EmbeddingMatch;
 import dev.langchain4j.store.embedding.EmbeddingStore;
 import org.iaagente.iaagente.security.WorkspaceSandboxGuard;
 import org.iaagente.iaagente.service.SseService;
+import org.iaagente.iaagente.telemetry.ExecutionBudgetGuard;
 import org.springframework.stereotype.Component;
 
 import java.nio.file.Files;
@@ -28,22 +29,26 @@ public class CodeNavigationTools {
     private final EmbeddingModel embeddingModel;
     private final WorkspaceSandboxGuard sandboxGuard;
     private final SseService sse;
+    private final ExecutionBudgetGuard budgetGuard;
 
     public CodeNavigationTools(
             EmbeddingStore<TextSegment> embeddingStore,
             EmbeddingModel embeddingModel,
             WorkspaceSandboxGuard sandboxGuard,
-            SseService sse
+            SseService sse,
+            ExecutionBudgetGuard budgetGuard
     ) {
         this.embeddingStore = embeddingStore;
         this.embeddingModel = embeddingModel;
         this.sandboxGuard = sandboxGuard;
         this.sse = sse;
+        this.budgetGuard = budgetGuard;
     }
 
     @Tool("Searches code snippets semantically based on intent or business rule using local RAG embeddings.")
     public String searchCodeByIntent(@P("Semantic description of what you are looking for") String intent) {
         try {
+            budgetGuard.recordToolCallOrThrow("searchCodeByIntent");
             var embedding = embeddingModel.embed(intent).content();
             List<EmbeddingMatch<TextSegment>> matches = embeddingStore.findRelevant(embedding, 3, 0.7);
 
@@ -56,7 +61,10 @@ public class CodeNavigationTools {
                 sb.append("Score: ").append(String.format("%.3f", match.score())).append("\n")
                         .append(match.embedded().text()).append("\n---\n");
             }
-            return sb.toString();
+            return budgetGuard.truncateOutput(sb.toString(), "searchCodeByIntent");
+        } catch (ExecutionBudgetGuard.BudgetExceededException e) {
+            sse.log("FinOps circuit breaker: " + e.getMessage());
+            return "BUDGET LIMIT REACHED: " + e.getMessage();
         } catch (Exception e) {
             return "Semantic search error: " + e.getMessage();
         }
@@ -64,6 +72,13 @@ public class CodeNavigationTools {
 
     @Tool("Searches for an exact text string across authorized sandbox files when semantic search is not enough.")
     public String searchExactText(@P("Exact text to search for") String query) {
+        try {
+            budgetGuard.recordToolCallOrThrow("searchExactText");
+        } catch (ExecutionBudgetGuard.BudgetExceededException e) {
+            sse.log("FinOps circuit breaker: " + e.getMessage());
+            return "BUDGET LIMIT REACHED: " + e.getMessage();
+        }
+
         if (query == null || query.isBlank()) {
             return "Error: provide a non-empty query string.";
         }
@@ -91,12 +106,15 @@ public class CodeNavigationTools {
             }
         }
 
-        return result.length() > 0 ? result.toString() : "Text not found in authorized directories.";
+        return result.length() > 0
+                ? budgetGuard.truncateOutput(result.toString(), "searchExactText")
+                : "Text not found in authorized directories.";
     }
 
     @Tool("Parses a Java file's AST inside the sandbox and returns only its method signatures.")
     public String listClassMethods(@P("Path to the Java source file") String filePath) {
         try {
+            budgetGuard.recordToolCallOrThrow("listClassMethods");
             Path path = sandboxGuard.validatePath(filePath);
             if (!Files.exists(path) || !Files.isRegularFile(path)) {
                 return "File not found: " + path;
@@ -108,7 +126,11 @@ public class CodeNavigationTools {
             if (methods.isEmpty()) {
                 return "The class contains no explicit methods.";
             }
-            return "Methods found in " + path + ":\n" + String.join("\n", methods);
+            String result = "Methods found in " + path + ":\n" + String.join("\n", methods);
+            return budgetGuard.truncateOutput(result, "listClassMethods");
+        } catch (ExecutionBudgetGuard.BudgetExceededException e) {
+            sse.log("FinOps circuit breaker: " + e.getMessage());
+            return "BUDGET LIMIT REACHED: " + e.getMessage();
         } catch (SecurityException e) {
             sse.log("Sandbox blocked AST analysis: " + e.getMessage());
             return "BLOCKED BY SANDBOX: " + e.getMessage();

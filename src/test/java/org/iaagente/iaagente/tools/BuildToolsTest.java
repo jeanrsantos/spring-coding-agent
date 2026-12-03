@@ -3,6 +3,7 @@ package org.iaagente.iaagente.tools;
 import org.iaagente.iaagente.config.AgentProperties;
 import org.iaagente.iaagente.security.WorkspaceSandboxGuard;
 import org.iaagente.iaagente.service.SseService;
+import org.iaagente.iaagente.telemetry.ExecutionBudgetGuard;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -34,8 +35,10 @@ class BuildToolsTest {
 
         WorkspaceSandboxGuard guard = new WorkspaceSandboxGuard(properties);
         SseService sse = mock(SseService.class);
+        ExecutionBudgetGuard budgetGuard = new ExecutionBudgetGuard(properties);
+        budgetGuard.startExecution();
 
-        buildTools = new BuildTools(guard, properties, sse);
+        buildTools = new BuildTools(guard, properties, sse, budgetGuard);
     }
 
     @Test

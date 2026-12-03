@@ -17,7 +17,7 @@ agent:
     max-retries: ${LLM_MAX_RETRIES:0}
     log-requests: ${LLM_LOG_REQUESTS:false}
     log-responses: ${LLM_LOG_RESPONSES:false}
-    max-memory-messages: ${AGENT_MAX_MEMORY_MESSAGES:100}
+    max-memory-messages: ${AGENT_MAX_MEMORY_MESSAGES:40}
   prompt:
     profile: ${AGENT_PROFILE:java-spring}
     core-resource: classpath:prompts/core-agent.md
@@ -26,3 +26,9 @@ agent:
     allowed-paths: ${AGENT_ALLOWED_PATHS:workspace}
     command-timeout-seconds: ${AGENT_COMMAND_TIMEOUT_SECONDS:180}
     memory-dir: ${AGENT_MEMORY_DIR:agent_workspace_states}
+  budget:
+    max-tool-calls-per-task: ${AGENT_MAX_TOOL_CALLS:15}
+    max-tool-output-chars: ${AGENT_MAX_TOOL_OUTPUT_CHARS:8000}
+    max-source-file-chars: ${AGENT_MAX_SOURCE_FILE_CHARS:50000}
+    input-cost-per-million-usd: ${LLM_INPUT_COST_PER_1M_USD:0.15}
+    output-cost-per-million-usd: ${LLM_OUTPUT_COST_PER_1M_USD:0.60}

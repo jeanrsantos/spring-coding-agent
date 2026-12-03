@@ -5,6 +5,7 @@ import dev.langchain4j.agent.tool.Tool;
 import org.iaagente.iaagente.config.AgentProperties;
 import org.iaagente.iaagente.security.WorkspaceSandboxGuard;
 import org.iaagente.iaagente.service.SseService;
+import org.iaagente.iaagente.telemetry.ExecutionBudgetGuard;
 import org.springframework.stereotype.Component;
 
 import java.io.BufferedReader;
@@ -35,11 +36,18 @@ public class BuildTools {
     private final WorkspaceSandboxGuard sandboxGuard;
     private final AgentProperties properties;
     private final SseService sse;
+    private final ExecutionBudgetGuard budgetGuard;
 
-    public BuildTools(WorkspaceSandboxGuard sandboxGuard, AgentProperties properties, SseService sse) {
+    public BuildTools(
+            WorkspaceSandboxGuard sandboxGuard,
+            AgentProperties properties,
+            SseService sse,
+            ExecutionBudgetGuard budgetGuard
+    ) {
         this.sandboxGuard = sandboxGuard;
         this.properties = properties;
         this.sse = sse;
+        this.budgetGuard = budgetGuard;
     }
 
     @Tool("Runs Maven clean compile in the target directory inside the sandbox to validate code. Returns Maven logs on failure.")
@@ -48,9 +56,13 @@ public class BuildTools {
     ) {
         Path targetDir;
         try {
+            budgetGuard.recordToolCallOrThrow("runMavenCompile");
             targetDir = (directory == null || directory.isBlank())
                     ? sandboxGuard.validateExistingDirectory(sandboxGuard.getDefaultWorkspaceRoot().toString())
                     : sandboxGuard.validateExistingDirectory(directory);
+        } catch (ExecutionBudgetGuard.BudgetExceededException e) {
+            sse.log("FinOps circuit breaker: " + e.getMessage());
+            return "BUDGET LIMIT REACHED: " + e.getMessage();
         } catch (SecurityException e) {
             sse.log("Sandbox blocked Maven build: " + e.getMessage());
             return "BLOCKED BY SANDBOX: " + e.getMessage();
@@ -98,7 +110,7 @@ public class BuildTools {
             }
 
             sse.log("Compilation failed. Returning Maven logs to agent...");
-            return "COMPILATION FAILED. Maven logs:\n\n" + output;
+            return budgetGuard.truncateTail("COMPILATION FAILED. Maven logs:\n\n" + output, "runMavenCompile");
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return "Compilation interrupted.";
@@ -113,6 +125,13 @@ public class BuildTools {
             @P("Command to execute, e.g., mvn test-compile or npm install") String command,
             @P("Authorized directory where the command will run") String directory
     ) {
+        try {
+            budgetGuard.recordToolCallOrThrow("runTerminalCommand");
+        } catch (ExecutionBudgetGuard.BudgetExceededException e) {
+            sse.log("FinOps circuit breaker: " + e.getMessage());
+            return "BUDGET LIMIT REACHED: " + e.getMessage();
+        }
+
         if (command == null || command.isBlank()) {
             return "Error: command must not be blank.";
         }
@@ -189,7 +208,10 @@ public class BuildTools {
             synchronized (recentLines) {
                 logSummary = String.join("\n", recentLines);
             }
-            return "Command finished (exit code " + exitCode + "). Last output lines:\n" + logSummary;
+            return budgetGuard.truncateTail(
+                    "Command finished (exit code " + exitCode + "). Last output lines:\n" + logSummary,
+                    "runTerminalCommand"
+            );
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return "Process interrupted by system.";

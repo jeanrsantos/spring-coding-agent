@@ -13,6 +13,7 @@ public class AgentProperties {
     private Llm llm = new Llm();
     private Prompt prompt = new Prompt();
     private Sandbox sandbox = new Sandbox();
+    private Budget budget = new Budget();
 
     public Llm getLlm() {
         return llm;
@@ -38,6 +39,14 @@ public class AgentProperties {
         this.sandbox = sandbox;
     }
 
+    public Budget getBudget() {
+        return budget;
+    }
+
+    public void setBudget(Budget budget) {
+        this.budget = budget;
+    }
+
     public static class Llm {
         private String baseUrl = "https://api.deepseek.com";
         private String apiKey = "";
@@ -47,7 +56,7 @@ public class AgentProperties {
         private int maxRetries = 0;
         private boolean logRequests = false;
         private boolean logResponses = false;
-        private int maxMemoryMessages = 100;
+        private int maxMemoryMessages = 40;
 
         public String getBaseUrl() {
             return baseUrl;
@@ -201,6 +210,54 @@ public class AgentProperties {
 
         public void setMemoryDir(String memoryDir) {
             this.memoryDir = memoryDir;
+        }
+    }
+
+    public static class Budget {
+        private int maxToolCallsPerTask = 15;
+        private int maxToolOutputChars = 8000;
+        private int maxSourceFileChars = 50000;
+        private double inputCostPerMillionUsd = 0.15;
+        private double outputCostPerMillionUsd = 0.60;
+
+        public int getMaxToolCallsPerTask() {
+            return maxToolCallsPerTask;
+        }
+
+        public void setMaxToolCallsPerTask(int maxToolCallsPerTask) {
+            this.maxToolCallsPerTask = maxToolCallsPerTask;
+        }
+
+        public int getMaxToolOutputChars() {
+            return maxToolOutputChars;
+        }
+
+        public void setMaxToolOutputChars(int maxToolOutputChars) {
+            this.maxToolOutputChars = maxToolOutputChars;
+        }
+
+        public int getMaxSourceFileChars() {
+            return maxSourceFileChars;
+        }
+
+        public void setMaxSourceFileChars(int maxSourceFileChars) {
+            this.maxSourceFileChars = maxSourceFileChars;
+        }
+
+        public double getInputCostPerMillionUsd() {
+            return inputCostPerMillionUsd;
+        }
+
+        public void setInputCostPerMillionUsd(double inputCostPerMillionUsd) {
+            this.inputCostPerMillionUsd = inputCostPerMillionUsd;
+        }
+
+        public double getOutputCostPerMillionUsd() {
+            return outputCostPerMillionUsd;
+        }
+
+        public void setOutputCostPerMillionUsd(double outputCostPerMillionUsd) {
+            this.outputCostPerMillionUsd = outputCostPerMillionUsd;
         }
     }
 }
