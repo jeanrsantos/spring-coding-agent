@@ -160,11 +160,12 @@ public class BuildTools {
         if (sanitizedCommand.contains("npm run build")) {
             sanitizedCommand = sanitizedCommand.replace("npm run build", "npx next build");
         }
+        boolean isWindows = System.getProperty("os.name").toLowerCase(Locale.ROOT).startsWith("windows");
+        sanitizedCommand = rewriteMavenInvocation(sanitizedCommand, targetDir, isWindows);
 
         sse.log("Running terminal command: " + sanitizedCommand);
 
         try {
-            boolean isWindows = System.getProperty("os.name").toLowerCase(Locale.ROOT).startsWith("windows");
             ProcessBuilder builder = new ProcessBuilder();
             if (isWindows) {
                 builder.command("cmd.exe", "/c", "chcp 65001 >nul && " + sanitizedCommand);
@@ -229,6 +230,23 @@ public class BuildTools {
             sse.log(errorMsg);
             return errorMsg;
         }
+    }
+
+    private String rewriteMavenInvocation(String command, Path targetDir, boolean isWindows) {
+        String trimmed = command.trim();
+        if (trimmed.equals("mvn") || trimmed.startsWith("mvn ")) {
+            String rest = trimmed.length() > 3 ? trimmed.substring(3) : "";
+            return resolveMavenCommand(targetDir, isWindows) + rest;
+        }
+        if (trimmed.equals("./mvnw") || trimmed.startsWith("./mvnw ")) {
+            String rest = trimmed.length() > 6 ? trimmed.substring(6) : "";
+            return resolveMavenCommand(targetDir, isWindows) + rest;
+        }
+        if (trimmed.equals("mvnw.cmd") || trimmed.startsWith("mvnw.cmd ")) {
+            String rest = trimmed.length() > 8 ? trimmed.substring(8) : "";
+            return resolveMavenCommand(targetDir, isWindows) + rest;
+        }
+        return command;
     }
 
     private String resolveMavenCommand(Path targetDir, boolean isWindows) {

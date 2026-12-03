@@ -673,6 +673,32 @@
             font-size: 12.5px;
             margin-bottom: 12px;
         }
+        .modal-metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+            margin-bottom: 14px;
+        }
+        .modal-metric-card {
+            padding: 9px 11px;
+            border-radius: var(--radius-sm);
+            background: var(--bg-input);
+            border: 1px solid var(--border-subtle);
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+        .modal-metric-card span {
+            font-size: 11px;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+        }
+        .modal-metric-card strong {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 13px;
+            color: var(--text-primary);
+        }
         .custom-calls-row {
             display: flex;
             align-items: center;
@@ -839,6 +865,12 @@
                 <span id="budgetSummaryText">Reached current tool-call limit.</span>
                 <strong id="budgetRecommendedText">Suggested: 15 calls</strong>
             </div>
+            <div class="modal-metrics-grid" id="modalMetricsGrid">
+                <div class="modal-metric-card"><span>Tool Calls</span><strong id="modalMetricCalls">-</strong></div>
+                <div class="modal-metric-card"><span>Latency</span><strong id="modalMetricLatency">-</strong></div>
+                <div class="modal-metric-card"><span>Tokens (in / out)</span><strong id="modalMetricTokens">-</strong></div>
+                <div class="modal-metric-card"><span>Est. Cost</span><strong id="modalMetricCost">-</strong></div>
+            </div>
             <p>Choose how many additional tool calls to grant for the next turn in this same session:</p>
             <div class="preset-grid" id="budgetPresetGrid">
                 <button type="button" class="preset-btn" data-calls="5" onclick="selectBudgetPreset(5)">5</button>
@@ -865,6 +897,9 @@
     let eventSource = null;
     let lastFinalText = "";
     let lastMetrics = null;
+    let liveTimerInterval = null;
+    let executionStartTime = null;
+    let liveProgress = { toolCalls: 0, maxToolCalls: 25, truncatedResponses: 0 };
 
     function renderDirectories() {
         const display = document.getElementById('dirDisplayList');
@@ -1119,8 +1154,50 @@
         applyTheme(current === 'light' ? 'dark' : 'light');
     }
 
+    function startLiveMetrics(maxCalls) {
+        stopLiveMetrics();
+        executionStartTime = Date.now();
+        liveProgress = { toolCalls: 0, maxToolCalls: maxCalls, truncatedResponses: 0 };
+        renderLiveMetricsBar();
+        liveTimerInterval = setInterval(renderLiveMetricsBar, 250);
+    }
+
+    function stopLiveMetrics() {
+        if (liveTimerInterval) {
+            clearInterval(liveTimerInterval);
+            liveTimerInterval = null;
+        }
+    }
+
+    function renderLiveMetricsBar() {
+        const bar = document.getElementById('metricsBar');
+        const elapsedSec = executionStartTime ? ((Date.now() - executionStartTime) / 1000).toFixed(1) : '0.0';
+        let html = ''
+            + `<span class="metric-chip">Latency <strong>${elapsedSec}s</strong></span>`
+            + `<span class="metric-chip">Calls <strong>${liveProgress.toolCalls} / ${liveProgress.maxToolCalls}</strong></span>`
+            + `<span class="metric-chip">Tokens <strong>live...</strong></span>`;
+        if (liveProgress.truncatedResponses > 0) {
+            html += `<span class="metric-chip warn">Truncated: ${liveProgress.truncatedResponses}</span>`;
+        }
+        bar.innerHTML = html;
+        bar.classList.add('show');
+    }
+
+    function handleProgressEvent(rawJson) {
+        try {
+            const p = JSON.parse(rawJson);
+            liveProgress.toolCalls = p.toolCalls ?? liveProgress.toolCalls;
+            liveProgress.maxToolCalls = p.maxToolCalls ?? liveProgress.maxToolCalls;
+            liveProgress.truncatedResponses = p.truncatedResponses ?? liveProgress.truncatedResponses;
+            renderLiveMetricsBar();
+        } catch (e) {
+            console.warn('Failed to parse progress event', e);
+        }
+    }
+
     function renderMetrics(rawJson) {
         try {
+            stopLiveMetrics();
             const m = JSON.parse(rawJson);
             lastMetrics = m;
             const bar = document.getElementById('metricsBar');
@@ -1161,9 +1238,18 @@
         return 15;
     }
 
-    function openBudgetModal(usedCalls, recommendedCalls) {
+    function openBudgetModal(metrics, recommendedCalls) {
+        const usedCalls = metrics ? metrics.toolCalls : 0;
+        const seconds = metrics ? (metrics.durationMs / 1000).toFixed(2) + 's' : '-';
+        const tokens = metrics ? `${metrics.inputTokens} in / ${metrics.outputTokens} out` : '-';
+        const cost = metrics ? '$' + Number(metrics.estimatedCostUsd || 0).toFixed(6) : '-';
+
         document.getElementById('budgetSummaryText').textContent = `Paused after ${usedCalls} tool calls.`;
         document.getElementById('budgetRecommendedText').textContent = `Suggested: ${recommendedCalls} calls`;
+        document.getElementById('modalMetricCalls').textContent = String(usedCalls);
+        document.getElementById('modalMetricLatency').textContent = seconds;
+        document.getElementById('modalMetricTokens').textContent = tokens;
+        document.getElementById('modalMetricCost').textContent = cost;
         document.getElementById('budgetModalInput').value = recommendedCalls;
         syncPresetHighlight();
         document.getElementById('budgetModalOverlay').classList.add('show');
@@ -1222,7 +1308,9 @@
         const payload = { prompt: payloadText };
         if (currentExecutionId) payload.executionId = currentExecutionId;
         const maxCallsVal = parseInt(document.getElementById('maxToolCallsInput').value, 10);
-        if (!isNaN(maxCallsVal) && maxCallsVal >= 1) payload.maxToolCalls = maxCallsVal;
+        const effectiveMax = (!isNaN(maxCallsVal) && maxCallsVal >= 1) ? maxCallsVal : 25;
+        payload.maxToolCalls = effectiveMax;
+        startLiveMetrics(effectiveMax);
 
         appendLogLine('Connecting to SSE stream...');
 
@@ -1244,7 +1332,9 @@
 
             eventSource.onmessage = function(event) {
                 const msg = event.data;
-                if (msg.startsWith("[METRICS]")) {
+                if (msg.startsWith("[PROGRESS]")) {
+                    handleProgressEvent(msg.replace("[PROGRESS]", "").trim());
+                } else if (msg.startsWith("[METRICS]")) {
                     renderMetrics(msg.replace("[METRICS]", "").trim());
                 } else if (msg.startsWith("[DONE]")) {
                     setStatus('success', 'Completed');
@@ -1254,12 +1344,11 @@
                     block.innerHTML = renderMarkdownLite(lastFinalText);
                     resultBody.appendChild(block);
                     resultBody.scrollTop = resultBody.scrollHeight;
-                    const shouldPromptBudget = lastMetrics && lastMetrics.budgetExceeded;
-                    const usedCalls = lastMetrics ? lastMetrics.toolCalls : 0;
+                    const snapshotMetrics = lastMetrics;
                     finishSession();
-                    if (shouldPromptBudget) {
+                    if (snapshotMetrics && snapshotMetrics.budgetExceeded) {
                         const recommended = extractRecommendedCalls(lastFinalText);
-                        openBudgetModal(usedCalls, recommended);
+                        openBudgetModal(snapshotMetrics, recommended);
                     }
                 } else if (msg.startsWith("[ERROR]")) {
                     setStatus('error', 'Failed');
@@ -1294,6 +1383,7 @@
     }
 
     function finishSession() {
+        stopLiveMetrics();
         if (eventSource) eventSource.close();
         setControlsDisabled(false);
         document.getElementById('btnStop').classList.remove('show');

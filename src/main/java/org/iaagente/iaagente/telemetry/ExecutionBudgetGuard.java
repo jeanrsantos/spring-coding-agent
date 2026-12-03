@@ -1,6 +1,8 @@
 package org.iaagente.iaagente.telemetry;
 
 import org.iaagente.iaagente.config.AgentProperties;
+import org.iaagente.iaagente.service.SseService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -9,9 +11,16 @@ public class ExecutionBudgetGuard {
     private static final ThreadLocal<ExecutionState> STATE = new InheritableThreadLocal<>();
 
     private final AgentProperties properties;
+    private final SseService sseService;
 
     public ExecutionBudgetGuard(AgentProperties properties) {
+        this(properties, null);
+    }
+
+    @Autowired
+    public ExecutionBudgetGuard(AgentProperties properties, SseService sseService) {
         this.properties = properties;
+        this.sseService = sseService;
     }
 
     public void startExecution() {
@@ -47,7 +56,20 @@ public class ExecutionBudgetGuard {
         }
 
         state.toolCalls = nextCount;
+        emitProgress(state, maxCalls);
         return nextCount;
+    }
+
+    private void emitProgress(ExecutionState state, int maxCalls) {
+        if (sseService == null) {
+            return;
+        }
+        long elapsedMs = Math.max(0L, System.currentTimeMillis() - state.startedAtMs);
+        String payload = String.format(
+                "[PROGRESS]{\"toolCalls\":%d,\"maxToolCalls\":%d,\"elapsedMs\":%d,\"truncatedResponses\":%d}",
+                state.toolCalls, maxCalls, elapsedMs, state.truncatedResponses
+        );
+        sseService.log(payload);
     }
 
     /**
@@ -129,6 +151,7 @@ public class ExecutionBudgetGuard {
     }
 
     private static class ExecutionState {
+        long startedAtMs = System.currentTimeMillis();
         int toolCalls = 0;
         int truncatedResponses = 0;
         boolean budgetExceeded = false;
