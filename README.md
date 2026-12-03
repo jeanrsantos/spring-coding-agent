@@ -7,7 +7,34 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
 
 A local, sandboxed AI coding agent built with **Java 17, Spring Boot, and LangChain4j**.  
-Give it a task on a codebase inside `workspace/`, review its plan, and watch it implement, compile, and test changes in real time.
+Give it a task on a codebase inside `workspace/`, review its plan, and watch it implement, compile, and self-heal tests in real time — with strict security and FinOps cost controls.
+
+![Completed Full Products CRUD with Live FinOps Telemetry](docs/assets/04-completed-finops-summary.jpg)
+
+---
+
+## FinOps & Real-World Cost Performance
+
+Autonomous coding agents can burn dollars quickly when build logs flood context or loops run unchecked. **Spring Coding Agent** keeps execution fast and inexpensive by design:
+
+> **Real End-to-End Benchmark (`deepseek-flash`):**  
+> Building a **complete Spring Boot Hexagonal Products CRUD from scratch** (domain, JPA persistence, REST API, global exception handling, unit + MockMvc slice + integration tests, and self-healing test fixes) took **~5–7 minutes** across 4 turns (**71 tool calls**, **2.15M tokens**) for **$0.35 USD total**. Incremental feature runs cost **$0.01–$0.02**.
+
+**How costs stay low and predictable:**
+- **Selective Log Truncation:** Trims noisy Maven/terminal logs to the tail (`8,000` chars) while preserving full source files — preventing context bloat without causing partial-file hallucinations.
+- **Split Budgets (`Reads` vs. `Actions`) + HITL Pause:** Caps write/build actions (`25` default, adjustable in UI) separately from reads (`40`), pausing with a continuation modal instead of looping indefinitely.
+- **Dynamic Memory Sizing & Stage Isolation:** Sizes chat history to the workspace (`clamp(files + 35, 40, 90)`) and isolates memory between `Plan`, `Code`, and `Test`.
+- **Live Cost Telemetry:** Every turn displays real-time latency, tool counts, token usage, and cumulative USD cost directly in the UI.
+
+---
+
+## In Action
+
+| 1. Workspace & Controls | 2. Parallel Code Scaffolding |
+| :---: | :---: |
+| ![Workspace UI](docs/assets/01-workspace-ui.png) | ![Code Generation](docs/assets/02-code-generation.png) |
+| **3. Self-Healing Test Loop (`red → fix → green`)** | **4. Completed Run & Cumulative Telemetry** |
+| ![Self-Healing Tests](docs/assets/03-self-healing-tests.png) | ![FinOps Summary](docs/assets/04-completed-finops-summary.jpg) |
 
 ---
 
@@ -17,7 +44,7 @@ The agent runs an automated **3-stage pipeline** with a human checkpoint before 
 
 1. **Plan (Read-Only):** Explores the project using read-only tools only — write and build tools are physically disabled. Proposes an implementation plan and pauses for your approval.
 2. **Code (1-Click Approve):** Creates/edits source files in an isolated memory window and verifies compilation (`mvn compile`).
-3. **Test (Automated):** Switches to a fresh memory window, writes or updates unit tests, and runs `mvn test`.
+3. **Test (Automated):** Switches to a fresh memory window, writes or updates unit tests, and runs `mvn test` with self-healing fixes.
 
 *(A **Direct** mode is also available for quick single-turn edits or questions.)*
 
@@ -45,15 +72,6 @@ cp .env.example .env && docker compose up --build
 ```bash
 ./mvnw clean test
 ```
-
----
-
-## Key Capabilities
-
-- **Deterministic Sandbox:** Path-traversal protection, symlink resolution, and a sensitive-file blocklist (`.env`, `.git`, keys) enforced in Java — not just in prompts.
-- **FinOps Cost Controls:** Separate budgets for `Reads` and `Actions`, selective log truncation (preserves full source files, trims noisy build logs), dynamic memory sizing, and an interactive continuation modal if a budget is hit.
-- **Typed Code Tools:** AST method inspection (`JavaParser`), line-range reads, exact search, local vector search (`AllMiniLmL6V2`), and cross-platform Maven compile/test runners.
-- **Live Observability UI:** Light/Dark web interface with SSE streaming, collapsible activity tree (`+added / -removed` diffs), clickable file preview, live token/cost telemetry, and voice input.
 
 ---
 
@@ -86,7 +104,8 @@ flowchart TD
 | :--- | :--- | :--- |
 | **Test Suite** | **38 / 38 passing** | Sandbox adversarial tests, FinOps guards, tools, and prompts |
 | **Mini-Eval** | **5 / 5 passing** | Real `javac` compilation & self-healing repair ([report](./docs/evals/mini-eval-report.md)) |
-| **Cost Control** | **~96% reduction** | Unbounded run: **$0.68** → Hardened CRUD + tests: **$0.011–$0.021** (`deepseek-flash`) |
+| **Full CRUD (From Scratch)** | **$0.35 · ~5–7 min** | Hexagonal Spring Boot CRUD + unit/slice/integration tests (71 calls, 2.15M tokens) |
+| **Incremental Feature Cost** | **$0.01–$0.02** | Down from **$0.68** in unbounded runs (**~96% runaway-cost reduction**) |
 
 Architecture Decision Records:
 - [ADR-001](./docs/adr/001-finops-selective-truncation.md) — Selective FinOps truncation & circuit breaker
