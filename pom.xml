@@ -9,10 +9,10 @@
         <relativePath/> <!-- lookup parent from repository -->
     </parent>
     <groupId>org.ia-agente</groupId>
-    <artifactId>ia-agente</artifactId>
-    <version>0.0.1-SNAPSHOT</version>
-    <name>ia-agente</name>
-    <description>ia-agente</description>
+    <artifactId>spring-coding-agent</artifactId>
+    <version>0.1.0</version>
+    <name>spring-coding-agent</name>
+    <description>Sandboxed autonomous Java/Spring Boot coding agent powered by LangChain4j</description>
     <url/>
     <licenses>
         <license/>
