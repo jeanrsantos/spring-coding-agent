@@ -25,10 +25,16 @@ public class AiConfig {
 
     private final LocalFileChatMemoryStore memoryStore;
     private final AgentProperties properties;
+    private final MemoryWindowSizer memoryWindowSizer;
 
-    public AiConfig(LocalFileChatMemoryStore memoryStore, AgentProperties properties) {
+    public AiConfig(
+            LocalFileChatMemoryStore memoryStore,
+            AgentProperties properties,
+            MemoryWindowSizer memoryWindowSizer
+    ) {
         this.memoryStore = memoryStore;
         this.properties = properties;
+        this.memoryWindowSizer = memoryWindowSizer;
     }
 
     @Bean
@@ -48,10 +54,9 @@ public class AiConfig {
 
     @Bean
     public ChatMemoryProvider chatMemoryProvider() {
-        int maxMessages = properties.getLlm().getMaxMemoryMessages();
         return memoryId -> MessageWindowChatMemory.builder()
                 .id(memoryId)
-                .maxMessages(maxMessages)
+                .maxMessages(memoryWindowSizer.computeMaxMessages())
                 .chatMemoryStore(memoryStore)
                 .build();
     }

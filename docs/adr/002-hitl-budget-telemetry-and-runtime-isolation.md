@@ -31,6 +31,9 @@ After deploying the FinOps circuit breaker (`ADR-001`), real end-to-end tests on
 5. **Split Read vs. Action Budgets (`maxReadCallsPerTask` vs. `maxToolCallsPerTask`):**
    - Parallel tool calling allows an LLM to read 10–16 files in a **single API round-trip** (~1x input token cost vs. ~8x for sequential reads). Counting those reads against the same budget as state-mutating/build actions prematurely triggered the circuit breaker before implementation even began.
    - Read/navigation tools (`readFile`, `readFileRange`, `listProjectStructure`, `searchCodeByIntent`, `searchExactText`, `listClassMethods`) now use a dedicated read budget (default `40`), preserving the main action budget (`25`) for writes, builds, tests, and terminal commands.
+6. **Dynamic Workspace-Aware Memory Window (`MemoryWindowSizer`):**
+   - Fixed small windows (`40` messages) caused mid-task context eviction during large multi-file features, forcing the agent to re-read files it had already inspected earlier in the same task.
+   - `MemoryWindowSizer` dynamically sizes `MessageWindowChatMemory` per session using `clamp(workspaceFileCount + 35, 40, 90)` (ignoring build artifacts and sensitive files via `WorkspaceSandboxGuard`, and short-circuiting traversal at the ceiling for O(1) bounded overhead). Small workspaces stay lean (`40`), medium projects (~25–30 files) retain initial reads through test verification (`~60–65`), and large repos are safely capped at `90` until Hybrid RAG + memory compaction is introduced in Project 2.
 
 ---
 

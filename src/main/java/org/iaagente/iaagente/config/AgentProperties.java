@@ -56,7 +56,10 @@ public class AgentProperties {
         private int maxRetries = 0;
         private boolean logRequests = false;
         private boolean logResponses = false;
-        private int maxMemoryMessages = 40;
+        private boolean dynamicMemoryWindow = true;
+        private int minMemoryMessages = 40;
+        private int maxMemoryMessages = 90;
+        private int memoryHeadroomMessages = 35;
 
         public String getBaseUrl() {
             return baseUrl;
@@ -122,12 +125,36 @@ public class AgentProperties {
             this.logResponses = logResponses;
         }
 
+        public boolean isDynamicMemoryWindow() {
+            return dynamicMemoryWindow;
+        }
+
+        public void setDynamicMemoryWindow(boolean dynamicMemoryWindow) {
+            this.dynamicMemoryWindow = dynamicMemoryWindow;
+        }
+
+        public int getMinMemoryMessages() {
+            return minMemoryMessages;
+        }
+
+        public void setMinMemoryMessages(int minMemoryMessages) {
+            this.minMemoryMessages = minMemoryMessages;
+        }
+
         public int getMaxMemoryMessages() {
             return maxMemoryMessages;
         }
 
         public void setMaxMemoryMessages(int maxMemoryMessages) {
             this.maxMemoryMessages = maxMemoryMessages;
+        }
+
+        public int getMemoryHeadroomMessages() {
+            return memoryHeadroomMessages;
+        }
+
+        public void setMemoryHeadroomMessages(int memoryHeadroomMessages) {
+            this.memoryHeadroomMessages = memoryHeadroomMessages;
         }
     }
 

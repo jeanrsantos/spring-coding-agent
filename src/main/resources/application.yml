@@ -17,7 +17,10 @@ agent:
     max-retries: ${LLM_MAX_RETRIES:0}
     log-requests: ${LLM_LOG_REQUESTS:false}
     log-responses: ${LLM_LOG_RESPONSES:false}
-    max-memory-messages: ${AGENT_MAX_MEMORY_MESSAGES:40}
+    dynamic-memory-window: ${AGENT_DYNAMIC_MEMORY_WINDOW:true}
+    min-memory-messages: ${AGENT_MIN_MEMORY_MESSAGES:40}
+    max-memory-messages: ${AGENT_MAX_MEMORY_MESSAGES:90}
+    memory-headroom-messages: ${AGENT_MEMORY_HEADROOM:35}
   prompt:
     profile: ${AGENT_PROFILE:java-spring}
     core-resource: classpath:prompts/core-agent.md
