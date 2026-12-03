@@ -10,7 +10,7 @@
     </parent>
     <groupId>org.ia-agente</groupId>
     <artifactId>spring-coding-agent</artifactId>
-    <version>0.2.0</version>
+    <version>1.0.0</version>
     <name>spring-coding-agent</name>
     <description>Sandboxed autonomous Java/Spring Boot coding agent powered by LangChain4j</description>
     <url/>
