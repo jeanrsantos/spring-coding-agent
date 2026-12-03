@@ -60,14 +60,22 @@ cp .env.example .env && docker compose up --build
 ## Architecture
 
 ```mermaid
-flowchart LR
-    UI["Web UI<br/>SSE · Diffs · HITL"] <--> API["REST + SSE API"]
-    API --> PLAN["1. PLAN<br/>(Read-Only)"]
-    PLAN -->|Approve| CODE["2. CODE<br/>(Write + Compile)"]
-    CODE --> TEST["3. TEST<br/>(Verify)"]
+flowchart TD
+    User["<b>Web UI</b><br/>Prompt · Live Logs · Approval"]
+    API["<b>Spring Boot API</b><br/>REST + SSE Stream"]
 
-    PLAN & CODE & TEST --> GUARD["Guardrails<br/>Sandbox · Budgets · Memory Sizer"]
-    GUARD --> TOOLS["Typed Tools<br/>Files · AST/RAG · Maven"]
+    subgraph Pipeline["3-Stage Agent Pipeline"]
+        direction LR
+        P1["<b>1. Plan</b><br/>Read-Only"] -->|Approve| P2["<b>2. Code</b><br/>Edit + Compile"] --> P3["<b>3. Test</b><br/>Run JUnit"]
+    end
+
+    Guard["<b>Guardrails</b><br/>Sandbox · Read/Action Budgets · Dynamic Memory"]
+    Tools["<b>Workspace & Tools</b><br/>Files · AST/RAG · Maven"]
+
+    User <--> API
+    API --> Pipeline
+    Pipeline --> Guard
+    Guard --> Tools
 ```
 
 ---
