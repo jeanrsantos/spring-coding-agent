@@ -17,16 +17,57 @@
             --text-muted: #667085;
             --accent: #5b8def;
             --accent-hover: #4779e0;
-            --accent-soft: rgba(91, 141, 239, 0.12);
+            --accent-soft: rgba(91, 141, 239, 0.14);
             --success: #4ade80;
             --success-soft: rgba(74, 222, 128, 0.12);
             --error: #f87171;
             --error-soft: rgba(248, 113, 113, 0.12);
             --warning: #fbbf24;
-            --warning-soft: rgba(251, 191, 36, 0.12);
+            --warning-soft: rgba(251, 191, 36, 0.14);
+            --cyan: #38bdf8;
+            --cyan-soft: rgba(56, 189, 248, 0.12);
+            --purple: #c084fc;
+            --purple-soft: rgba(192, 132, 252, 0.14);
+            --shadow-card: 0 12px 32px rgba(0, 0, 0, 0.35);
+            --hl-path-bg: rgba(56, 189, 248, 0.1);
+            --hl-path-color: #7dd3fc;
+            --hl-class-color: #c4b5fd;
+            --hl-code-bg: rgba(255, 255, 255, 0.07);
+            --hl-code-color: #f8fafc;
             --radius-lg: 16px;
             --radius-md: 10px;
             --radius-sm: 8px;
+        }
+
+        [data-theme="light"] {
+            --bg-canvas: #f5f7fb;
+            --bg-surface: #ffffff;
+            --bg-elevated: #f1f5f9;
+            --bg-input: #f8fafc;
+            --border-subtle: rgba(15, 23, 42, 0.09);
+            --border-strong: rgba(15, 23, 42, 0.18);
+            --text-primary: #0f172a;
+            --text-secondary: #475569;
+            --text-muted: #64748b;
+            --accent: #3b6fd8;
+            --accent-hover: #2d5ec2;
+            --accent-soft: rgba(59, 111, 216, 0.1);
+            --success: #16a34a;
+            --success-soft: rgba(22, 163, 74, 0.1);
+            --error: #dc2626;
+            --error-soft: rgba(220, 38, 38, 0.09);
+            --warning: #b45309;
+            --warning-soft: rgba(217, 119, 6, 0.12);
+            --cyan: #0284c7;
+            --cyan-soft: rgba(2, 132, 199, 0.1);
+            --purple: #7c3aed;
+            --purple-soft: rgba(124, 58, 237, 0.1);
+            --shadow-card: 0 8px 24px rgba(15, 23, 42, 0.07);
+            --hl-path-bg: rgba(2, 132, 199, 0.09);
+            --hl-path-color: #0369a1;
+            --hl-class-color: #6d28d9;
+            --hl-code-bg: rgba(15, 23, 42, 0.06);
+            --hl-code-color: #0f172a;
         }
 
         * { box-sizing: border-box; }
@@ -181,7 +222,7 @@
             border: 1px solid var(--border-subtle);
             font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
             font-size: 12px;
-            color: #c8d3e6;
+            color: var(--text-primary);
             max-width: 420px;
             overflow: hidden;
             text-overflow: ellipsis;
@@ -199,7 +240,7 @@
             background: var(--bg-surface);
             border: 1px solid var(--border-subtle);
             border-radius: var(--radius-lg);
-            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+            box-shadow: var(--shadow-card);
             transition: border-color 0.2s ease, box-shadow 0.2s ease;
             overflow: hidden;
         }
@@ -365,7 +406,7 @@
             border: 1px solid var(--border-subtle);
             border-radius: var(--radius-lg);
             overflow: hidden;
-            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.3);
+            box-shadow: var(--shadow-card);
         }
         .output-card.show { display: block; }
 
@@ -427,28 +468,106 @@
         }
 
         .output-body {
-            padding: 18px 20px;
-            max-height: 480px;
+            padding: 16px 18px;
+            max-height: 520px;
             overflow-y: auto;
-            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
             font-size: 13px;
             line-height: 1.6;
-            color: #d6deeb;
-            white-space: pre-wrap;
+            color: var(--text-primary);
             word-break: break-word;
         }
 
-        .log-line { color: var(--text-muted); display: block; margin-bottom: 3px; }
-        .log-line.sandbox { color: var(--warning); }
+        /* Rich Real-Time Activity Stream */
+        .log-row {
+            display: flex;
+            align-items: flex-start;
+            gap: 9px;
+            padding: 6px 8px;
+            border-radius: var(--radius-sm);
+            margin-bottom: 4px;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 12.2px;
+            line-height: 1.5;
+            color: var(--text-secondary);
+            transition: background-color 0.12s ease;
+        }
+        .log-row:hover { background: var(--bg-elevated); }
+
+        .log-time {
+            color: var(--text-muted);
+            font-size: 11px;
+            flex-shrink: 0;
+            padding-top: 2px;
+            user-select: none;
+        }
+
+        .log-tag {
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            padding: 2px 6px;
+            border-radius: 5px;
+            flex-shrink: 0;
+            text-transform: uppercase;
+            margin-top: 1px;
+        }
+        .log-tag.think { background: var(--accent-soft); color: var(--accent); }
+        .log-tag.file { background: var(--cyan-soft); color: var(--cyan); }
+        .log-tag.build { background: var(--purple-soft); color: var(--purple); }
+        .log-tag.ok { background: var(--success-soft); color: var(--success); }
+        .log-tag.warn { background: var(--warning-soft); color: var(--warning); }
+        .log-tag.err { background: var(--error-soft); color: var(--error); }
+        .log-tag.info { background: var(--bg-elevated); color: var(--text-muted); border: 1px solid var(--border-subtle); }
+
+        .log-msg { flex: 1; min-width: 0; }
+        .hl-path {
+            background: var(--hl-path-bg);
+            color: var(--hl-path-color);
+            padding: 1px 5px;
+            border-radius: 4px;
+            font-size: 11.8px;
+        }
+        .hl-class {
+            color: var(--hl-class-color);
+            font-weight: 600;
+        }
+        .hl-code {
+            background: var(--hl-code-bg);
+            color: var(--hl-code-color);
+            padding: 1px 5px;
+            border-radius: 4px;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 12px;
+        }
+
         .final-response {
             margin-top: 14px;
-            padding-top: 14px;
+            padding-top: 16px;
             border-top: 1px solid var(--border-subtle);
             font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif;
             font-size: 14px;
             line-height: 1.65;
             color: var(--text-primary);
-            white-space: pre-wrap;
+        }
+        .final-response h3, .final-response h4 {
+            margin: 14px 0 6px;
+            font-size: 14.5px;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+        .final-response p { margin: 6px 0; }
+        .final-response ul { margin: 6px 0 10px 18px; padding: 0; }
+        .final-response li { margin-bottom: 4px; }
+        .final-response pre {
+            background: var(--bg-input);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-sm);
+            padding: 12px 14px;
+            overflow-x: auto;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 12.5px;
+            line-height: 1.5;
+            margin: 10px 0;
         }
         .error-response {
             margin-top: 12px;
@@ -456,7 +575,9 @@
             border-radius: var(--radius-sm);
             background: var(--error-soft);
             border: 1px solid rgba(248, 113, 113, 0.3);
-            color: #fca5a5;
+            color: var(--error);
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 12.5px;
         }
 
         /* Modal */
@@ -604,6 +725,11 @@
             <button id="sessionPill" class="session-pill" type="button" onclick="copySessionId()" title="Click to copy current session ID">
                 <svg class="ico" style="width:12px;height:12px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
                 <span id="sessionPillText"></span>
+            </button>
+            <button id="btnTheme" class="ghost-btn" type="button" onclick="toggleTheme()" title="Switch light / dark theme">
+                <svg id="themeIconSun" class="ico" style="display:none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+                <svg id="themeIconMoon" class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+                <span id="themeLabel">Light</span>
             </button>
             <button id="btnNewSession" class="ghost-btn" type="button" onclick="startNewSession()">
                 <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
@@ -890,14 +1016,107 @@
         document.getElementById('statusText').textContent = label;
     }
 
+    function escapeHtml(str) {
+        return str
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    function classifyLog(text) {
+        const lower = text.toLowerCase();
+        if (lower.includes('sandbox blocked') || lower.includes('security policy')) return { cls: 'warn', label: 'SANDBOX' };
+        if (lower.includes('finops') || lower.includes('budget')) return { cls: 'warn', label: 'FINOPS' };
+        if (lower.includes('failed') || lower.includes('error') || lower.includes('timeout')) return { cls: 'err', label: 'ERROR' };
+        if (lower.includes('succeeded') || lower.includes('successfully') || lower.includes('completed successfully')) return { cls: 'ok', label: 'OK' };
+        if (lower.includes('compiling') || lower.includes('terminal command')) return { cls: 'build', label: 'BUILD' };
+        if (lower.includes('file') || lower.includes('edit') || lower.includes('appending') || lower.includes('searching')) return { cls: 'file', label: 'FILE' };
+        if (lower.includes('reasoning') || lower.includes('connecting')) return { cls: 'think', label: 'AGENT' };
+        return { cls: 'info', label: 'INFO' };
+    }
+
+    function highlightLogMessage(rawText) {
+        let html = escapeHtml(rawText);
+        // Highlight Windows absolute paths (e.g., C:\Users\...\Foo.java) or relative slash paths (src/main/.../Bar.java)
+        html = html.replace(/([A-Za-z]:\\[^\s'"]+|[a-zA-Z0-9_.-]+(?:\/[a-zA-Z0-9_.-]+)+)/g,
+            '<span class="hl-path">$1</span>');
+        // Highlight standalone class/config filenames (e.g., ProductService.java, pom.xml, application.yml)
+        html = html.replace(/(^|[\s(])([A-Z][A-Za-z0-9_]*\.(?:java|kt|ts|tsx|js|jsx)|(?:pom\.xml|application\.ya?ml|Dockerfile))(?=$|[\s.,):])/g,
+            '$1<span class="hl-class">$2</span>');
+        // Highlight inline single-quoted or backtick snippets
+        html = html.replace(/`([^`]+)`/g, '<span class="hl-code">$1</span>');
+        html = html.replace(/'([^']{1,60})'/g, '<span class="hl-code">$1</span>');
+        return html;
+    }
+
+    function renderMarkdownLite(rawText) {
+        const escaped = escapeHtml(rawText);
+        // Handle fenced code blocks first
+        const parts = escaped.split(/```(?:[a-zA-Z0-9_-]+)?\n?([\s\S]*?)```/g);
+        let out = '';
+        for (let i = 0; i < parts.length; i++) {
+            if (i % 2 === 1) {
+                out += `<pre><code>${parts[i].trim()}</code></pre>`;
+            } else {
+                const lines = parts[i].split('\n');
+                let inList = false;
+                for (const line of lines) {
+                    const trimmed = line.trim();
+                    if (/^#{1,4}\s+/.test(trimmed)) {
+                        if (inList) { out += '</ul>'; inList = false; }
+                        out += `<h4>${formatInlineMarkdown(trimmed.replace(/^#{1,4}\s+/, ''))}</h4>`;
+                    } else if (/^[-*]\s+/.test(trimmed)) {
+                        if (!inList) { out += '<ul>'; inList = true; }
+                        out += `<li>${formatInlineMarkdown(trimmed.replace(/^[-*]\s+/, ''))}</li>`;
+                    } else if (trimmed === '') {
+                        if (inList) { out += '</ul>'; inList = false; }
+                    } else {
+                        if (inList) { out += '</ul>'; inList = false; }
+                        out += `<p>${formatInlineMarkdown(trimmed)}</p>`;
+                    }
+                }
+                if (inList) out += '</ul>';
+            }
+        }
+        return out;
+    }
+
+    function formatInlineMarkdown(text) {
+        return text
+            .replace(/`([^`]+)`/g, '<span class="hl-code">$1</span>')
+            .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+            .replace(/([A-Za-z]:\\[^\s<]+|[a-zA-Z0-9_.-]+(?:\/[a-zA-Z0-9_.-]+)+)/g, '<span class="hl-path">$1</span>');
+    }
+
     function appendLogLine(text) {
         const body = document.getElementById('resultBody');
         const shouldAutoScroll = body.scrollHeight - body.clientHeight <= body.scrollTop + 60;
-        const line = document.createElement('span');
-        line.className = 'log-line' + (text.includes('Sandbox') || text.includes('FinOps') ? ' sandbox' : '');
-        line.textContent = '› ' + text;
-        body.appendChild(line);
+        const { cls, label } = classifyLog(text);
+        const now = new Date().toTimeString().slice(0, 8);
+
+        const row = document.createElement('div');
+        row.className = 'log-row';
+        row.innerHTML = `<span class="log-time">${now}</span>`
+            + `<span class="log-tag ${cls}">${label}</span>`
+            + `<span class="log-msg">${highlightLogMessage(text)}</span>`;
+        body.appendChild(row);
         if (shouldAutoScroll) body.scrollTop = body.scrollHeight;
+    }
+
+    // --- THEME (LIGHT / DARK) ---
+    function applyTheme(theme) {
+        const isLight = theme === 'light';
+        document.documentElement.setAttribute('data-theme', isLight ? 'light' : 'dark');
+        document.getElementById('themeIconSun').style.display = isLight ? 'none' : 'block';
+        document.getElementById('themeIconMoon').style.display = isLight ? 'block' : 'none';
+        document.getElementById('themeLabel').textContent = isLight ? 'Dark' : 'Light';
+        localStorage.setItem('sca-theme', isLight ? 'light' : 'dark');
+    }
+
+    function toggleTheme() {
+        const current = document.documentElement.getAttribute('data-theme') || 'dark';
+        applyTheme(current === 'light' ? 'dark' : 'light');
     }
 
     function renderMetrics(rawJson) {
@@ -1032,7 +1251,7 @@
                     lastFinalText = msg.replace("[DONE]", "").trim();
                     const block = document.createElement('div');
                     block.className = 'final-response';
-                    block.textContent = lastFinalText;
+                    block.innerHTML = renderMarkdownLite(lastFinalText);
                     resultBody.appendChild(block);
                     resultBody.scrollTop = resultBody.scrollHeight;
                     const shouldPromptBudget = lastMetrics && lastMetrics.budgetExceeded;
@@ -1093,6 +1312,7 @@
     }
 
     window.addEventListener('DOMContentLoaded', () => {
+        applyTheme(localStorage.getItem('sca-theme') || 'dark');
         renderDirectories();
         initVoiceInput();
 
