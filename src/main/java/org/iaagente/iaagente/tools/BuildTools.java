@@ -5,6 +5,7 @@ import dev.langchain4j.agent.tool.Tool;
 import org.iaagente.iaagente.config.AgentProperties;
 import org.iaagente.iaagente.security.WorkspaceSandboxGuard;
 import org.iaagente.iaagente.service.SseService;
+import org.iaagente.iaagente.telemetry.AgentActivityEvent;
 import org.iaagente.iaagente.telemetry.ExecutionBudgetGuard;
 import org.springframework.stereotype.Component;
 
@@ -108,13 +109,17 @@ public class BuildTools {
             }
 
             int exitCode = process.exitValue();
+            String previewOut = budgetGuard.truncateTail(output.toString(), "runMavenCompile");
+            sse.emitEvent(AgentActivityEvent.commandEvent(
+                    "BUILD", "mvn clean compile (" + targetDir.getFileName() + ")", targetDir.toString(), exitCode, previewOut
+            ));
             if (exitCode == 0) {
                 sse.log("Compilation succeeded with zero errors.");
                 return "Success: Code compiled cleanly in " + targetDir;
             }
 
             sse.log("Compilation failed. Returning Maven logs to agent...");
-            return budgetGuard.truncateTail("COMPILATION FAILED. Maven logs:\n\n" + output, "runMavenCompile");
+            return "COMPILATION FAILED. Maven logs:\n\n" + previewOut;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return "Compilation interrupted.";
@@ -218,6 +223,10 @@ public class BuildTools {
             synchronized (recentLines) {
                 logSummary = String.join("\n", recentLines);
             }
+            String shortCmd = command.length() > 72 ? command.substring(0, 72) + "..." : command;
+            sse.emitEvent(AgentActivityEvent.commandEvent(
+                    "COMMAND", shortCmd, targetDir.toString(), exitCode, logSummary
+            ));
             return budgetGuard.truncateTail(
                     "Command finished (exit code " + exitCode + "). Last output lines:\n" + logSummary,
                     "runTerminalCommand"

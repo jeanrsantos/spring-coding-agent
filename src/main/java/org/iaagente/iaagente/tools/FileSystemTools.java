@@ -4,6 +4,7 @@ import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
 import org.iaagente.iaagente.security.WorkspaceSandboxGuard;
 import org.iaagente.iaagente.service.SseService;
+import org.iaagente.iaagente.telemetry.AgentActivityEvent;
 import org.iaagente.iaagente.telemetry.ExecutionBudgetGuard;
 import org.springframework.stereotype.Component;
 
@@ -45,6 +46,7 @@ public class FileSystemTools {
                 if (structure.isEmpty()) {
                     return "No valid files found.";
                 }
+                sse.emitEvent(AgentActivityEvent.infoEvent("SEARCH", "Listed", rootPath.getFileName().toString(), rootPath.toString()));
                 return budgetGuard.truncateOutput(structure, "listProjectStructure");
             }
         } catch (ExecutionBudgetGuard.BudgetExceededException e) {
@@ -71,6 +73,7 @@ public class FileSystemTools {
             for (int i = 0; i < lines.size(); i++) {
                 sb.append(String.format("%4d | %s\n", i + 1, lines.get(i)));
             }
+            sse.emitEvent(AgentActivityEvent.infoEvent("FILE_READ", "Read", path.getFileName().toString(), path.toString()));
             return budgetGuard.truncateSourceFile(sb.toString(), "readFile:" + path.getFileName());
         } catch (ExecutionBudgetGuard.BudgetExceededException e) {
             sse.log("FinOps circuit breaker: " + e.getMessage());
@@ -110,7 +113,12 @@ public class FileSystemTools {
                 );
             }
 
-            Files.writeString(path, content.replace(normalizedOld, newSnippet));
+            String normalizedNew = newSnippet.replace("\r\n", "\n");
+            Files.writeString(path, content.replace(normalizedOld, normalizedNew));
+            int[] diff = computeLineDiff(normalizedOld, normalizedNew);
+            sse.emitEvent(AgentActivityEvent.fileEvent(
+                    "FILE_EDIT", "Edited", path.getFileName().toString(), path.toString(), diff[0], diff[1]
+            ));
             sse.log(String.format("Applied edit successfully to: %s", path));
             return String.format("Success: Snippet replaced in '%s'.", path);
         } catch (ExecutionBudgetGuard.BudgetExceededException e) {
@@ -141,6 +149,10 @@ public class FileSystemTools {
             }
 
             Files.writeString(path, content);
+            int added = countLines(content);
+            sse.emitEvent(AgentActivityEvent.fileEvent(
+                    "FILE_CREATE", "Created", path.getFileName().toString(), path.toString(), added, 0
+            ));
             sse.log("File created successfully: " + path);
             return "Success: File created at " + path;
         } catch (ExecutionBudgetGuard.BudgetExceededException e) {
@@ -170,6 +182,10 @@ public class FileSystemTools {
             }
 
             Files.writeString(path, "\n" + additionalContent + "\n", StandardOpenOption.APPEND);
+            int added = countLines(additionalContent);
+            sse.emitEvent(AgentActivityEvent.fileEvent(
+                    "FILE_APPEND", "Edited", path.getFileName().toString(), path.toString(), added, 0
+            ));
             return "Success: Content safely appended to " + path;
         } catch (ExecutionBudgetGuard.BudgetExceededException e) {
             sse.log("FinOps circuit breaker: " + e.getMessage());
@@ -180,5 +196,30 @@ public class FileSystemTools {
         } catch (Exception e) {
             return "Error appending to file: " + e.getMessage();
         }
+    }
+
+    private int countLines(String text) {
+        if (text == null || text.isEmpty()) {
+            return 0;
+        }
+        return text.replace("\r\n", "\n").split("\n", -1).length;
+    }
+
+    private int[] computeLineDiff(String oldText, String newText) {
+        String[] oldLines = oldText.isEmpty() ? new String[0] : oldText.split("\n", -1);
+        String[] newLines = newText.isEmpty() ? new String[0] : newText.split("\n", -1);
+        int prefix = 0;
+        while (prefix < oldLines.length && prefix < newLines.length && oldLines[prefix].equals(newLines[prefix])) {
+            prefix++;
+        }
+        int suffix = 0;
+        while (suffix < (oldLines.length - prefix)
+                && suffix < (newLines.length - prefix)
+                && oldLines[oldLines.length - 1 - suffix].equals(newLines[newLines.length - 1 - suffix])) {
+            suffix++;
+        }
+        int removed = Math.max(0, oldLines.length - prefix - suffix);
+        int added = Math.max(0, newLines.length - prefix - suffix);
+        return new int[]{added, removed};
     }
 }

@@ -14,6 +14,9 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.text.Normalizer;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -138,6 +141,42 @@ public class AgentController {
 
         workerThread.start();
         return ResponseEntity.ok(Map.of("executionId", executionId));
+    }
+
+    @GetMapping("/file")
+    public ResponseEntity<Map<String, Object>> previewFile(@RequestParam String path) {
+        try {
+            Path validated = sandboxGuard.validatePath(path);
+            if (!Files.exists(validated) || !Files.isRegularFile(validated)) {
+                return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                        .body(Map.of("error", "File not found: " + validated));
+            }
+            String content = Files.readString(validated);
+            int maxChars = properties.getBudget().getMaxSourceFileChars();
+            boolean truncated = false;
+            if (maxChars > 0 && content.length() > maxChars) {
+                content = content.substring(0, maxChars) + "\n\n// [Preview truncated at " + maxChars + " chars]";
+                truncated = true;
+            }
+            String fileName = validated.getFileName().toString();
+            int dot = fileName.lastIndexOf('.');
+            String extension = dot >= 0 ? fileName.substring(dot + 1).toLowerCase(Locale.ROOT) : "";
+            int lineCount = content.isEmpty() ? 0 : content.replace("\r\n", "\n").split("\n", -1).length;
+
+            return ResponseEntity.ok(Map.of(
+                    "fileName", fileName,
+                    "path", validated.toString(),
+                    "extension", extension,
+                    "lineCount", lineCount,
+                    "truncated", truncated,
+                    "content", content
+            ));
+        } catch (SecurityException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", e.getMessage()));
+        } catch (IOException e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("error", "Failed to read file: " + e.getMessage()));
+        }
     }
 
     @PostMapping("/stop")

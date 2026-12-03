@@ -144,4 +144,23 @@ class WorkspaceSandboxAdversarialTest {
         assertEquals(id, sandboxGuard.validateSessionId(id));
         assertTrue(id.matches("^\\d{4}-\\d{2}-\\d{2}_\\d{2}-\\d{2}-\\d{2}_criacao-de-um-crud-de-produt_[a-f0-9]{4}$"), id);
     }
+
+    @Test
+    @DisplayName("GET /api/agent/file previews valid workspace files and returns 403 outside sandbox")
+    void shouldEnforceSandboxOnFilePreviewEndpoint() {
+        AgentController controller = new AgentController(
+                mock(CodeAgent.class), sseService, sandboxGuard, budgetGuard, properties
+        );
+
+        ResponseEntity<Map<String, Object>> ok = controller.previewFile(allowedWorkspace.resolve("App.java").toString());
+        assertEquals(HttpStatus.OK, ok.getStatusCode());
+        assertEquals("App.java", ok.getBody().get("fileName"));
+        assertTrue(ok.getBody().get("content").toString().contains("class App {}"));
+
+        ResponseEntity<Map<String, Object>> forbidden = controller.previewFile(outsideFile.toString());
+        assertEquals(HttpStatus.FORBIDDEN, forbidden.getStatusCode());
+
+        ResponseEntity<Map<String, Object>> envForbidden = controller.previewFile(allowedWorkspace.resolve(".env").toString());
+        assertEquals(HttpStatus.FORBIDDEN, envForbidden.getStatusCode());
+    }
 }

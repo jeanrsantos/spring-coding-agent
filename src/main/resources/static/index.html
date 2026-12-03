@@ -594,6 +594,214 @@
             border-color: rgba(91, 141, 239, 0.3);
             color: var(--accent);
         }
+
+        /* Antigravity-style Collapsible Activity Tree */
+        .turn-block {
+            margin-bottom: 18px;
+        }
+        .turn-block + .turn-block {
+            padding-top: 16px;
+            border-top: 1px solid var(--border-subtle);
+        }
+        .activity-tree {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            margin-bottom: 12px;
+            font-size: 13px;
+        }
+        .tree-toggle {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: none;
+            border: none;
+            padding: 3px 4px;
+            color: var(--text-muted);
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            width: fit-content;
+            border-radius: 6px;
+            transition: color 0.15s, background-color 0.15s;
+        }
+        .tree-toggle:hover { color: var(--text-primary); background: var(--bg-elevated); }
+        .tree-toggle .chevron { transition: transform 0.15s ease; }
+        .tree-toggle.collapsed .chevron { transform: rotate(-90deg); }
+
+        .tree-children {
+            margin-left: 14px;
+            padding-left: 12px;
+            border-left: 1px solid var(--border-subtle);
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            margin-top: 2px;
+        }
+        .tree-children.hidden { display: none; }
+
+        .tree-group-header {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: none;
+            border: none;
+            padding: 3px 4px;
+            color: var(--text-secondary);
+            font-size: 12.8px;
+            font-weight: 500;
+            cursor: pointer;
+            width: fit-content;
+            border-radius: 6px;
+        }
+        .tree-group-header:hover { color: var(--text-primary); background: var(--bg-elevated); }
+        .tree-group-header.collapsed .chevron { transform: rotate(-90deg); }
+
+        .tree-items {
+            margin-left: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            margin-top: 2px;
+        }
+        .tree-items.hidden { display: none; }
+
+        .activity-file-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 4px 8px;
+            border-radius: var(--radius-sm);
+            font-size: 13px;
+            color: var(--text-secondary);
+            transition: background-color 0.12s ease;
+        }
+        .activity-file-row:hover { background: var(--bg-elevated); }
+        .activity-action { color: var(--text-muted); font-weight: 500; min-width: 54px; }
+        .file-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: none;
+            border: none;
+            padding: 0;
+            color: var(--text-primary);
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 12.8px;
+            font-weight: 500;
+            cursor: pointer;
+            text-decoration: none;
+        }
+        .file-link:hover { color: var(--accent); text-decoration: underline; }
+        .file-icon-badge {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 11px;
+            font-weight: 700;
+            color: var(--error);
+            opacity: 0.9;
+        }
+        .file-icon-badge.java { color: #f59e0b; }
+        .file-icon-badge.markup { color: #ef4444; }
+        .file-icon-badge.config { color: #8b5cf6; }
+        .file-icon-badge.code { color: var(--cyan); }
+
+        .diff-stats {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 12px;
+            font-weight: 600;
+            margin-left: 2px;
+        }
+        .diff-add { color: var(--success); }
+        .diff-del { color: var(--error); }
+
+        .cmd-box {
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-md);
+            background: var(--bg-input);
+            overflow: hidden;
+            transition: border-color 0.15s ease;
+        }
+        .cmd-box:hover { border-color: var(--border-strong); }
+        .cmd-box-header {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 8px 12px;
+            background: transparent;
+            border: none;
+            color: var(--text-secondary);
+            font-size: 12.8px;
+            cursor: pointer;
+            text-align: left;
+        }
+        .cmd-box-header:hover { color: var(--text-primary); }
+        .cmd-box-title {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 12.2px;
+        }
+        .cmd-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+        .cmd-dot.ok { background: var(--success); }
+        .cmd-dot.err { background: var(--error); }
+        .cmd-box-output {
+            display: none;
+            margin: 0;
+            padding: 10px 12px;
+            border-top: 1px solid var(--border-subtle);
+            background: var(--bg-canvas);
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 11.8px;
+            line-height: 1.5;
+            color: var(--text-secondary);
+            max-height: 220px;
+            overflow: auto;
+            white-space: pre-wrap;
+        }
+        .cmd-box.open .cmd-box-output { display: block; }
+
+        /* File Preview Modal */
+        .modal.preview-modal { max-width: 820px; width: 95%; }
+        .preview-meta {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 11.5px;
+            color: var(--text-muted);
+            margin-top: 3px;
+            word-break: break-all;
+        }
+        .preview-code {
+            margin: 0;
+            padding: 14px 16px;
+            background: var(--bg-input);
+            border: 1px solid var(--border-subtle);
+            border-radius: var(--radius-sm);
+            max-height: 62vh;
+            overflow: auto;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 12.5px;
+            line-height: 1.55;
+            color: var(--text-primary);
+            white-space: pre;
+        }
+        .preview-line { display: block; }
+        .preview-ln {
+            display: inline-block;
+            width: 38px;
+            padding-right: 12px;
+            text-align: right;
+            color: var(--text-muted);
+            user-select: none;
+        }
         .error-response {
             margin-top: 12px;
             padding: 12px 14px;
@@ -916,6 +1124,26 @@
     </div>
 </div>
 
+<div class="modal-overlay" id="filePreviewOverlay" onclick="if (event.target === this) closeFilePreview()">
+    <div class="modal preview-modal">
+        <div class="modal-header">
+            <div>
+                <h3 id="previewFileName">File Preview</h3>
+                <div class="preview-meta" id="previewFileMeta"></div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+                <button class="ghost-btn" style="padding:5px 10px;font-size:12px;" type="button" onclick="copyPreviewFile()">Copy</button>
+                <button class="ghost-btn" style="padding:4px 8px" type="button" onclick="closeFilePreview()">
+                    <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+            </div>
+        </div>
+        <div class="modal-body">
+            <pre class="preview-code" id="previewFileCode">Loading...</pre>
+        </div>
+    </div>
+</div>
+
 <script>
     let workspacesList = ["workspace"];
     let currentExecutionId = null;
@@ -926,6 +1154,8 @@
     let liveTimerInterval = null;
     let executionStartTime = null;
     let liveProgress = { toolCalls: 0, maxToolCalls: 25, truncatedResponses: 0 };
+    let currentTurn = null;
+    let lastPreviewContent = "";
 
     function createEmptySessionTotals() {
         return { turns: 0, durationMs: 0, toolCalls: 0, truncatedResponses: 0, inputTokens: 0, outputTokens: 0, totalTokens: 0, estimatedCostUsd: 0 };
@@ -1172,7 +1402,195 @@
             .replace(/([A-Za-z]:\\[^\s<]+|[a-zA-Z0-9_.-]+(?:\/[a-zA-Z0-9_.-]+)+)/g, '<span class="hl-path">$1</span>');
     }
 
+    function formatDurationHuman(ms) {
+        const totalSec = Math.max(1, Math.round(ms / 1000));
+        if (totalSec < 60) return `${totalSec}s`;
+        const mins = Math.floor(totalSec / 60);
+        const secs = totalSec % 60;
+        return secs > 0 ? `${mins}m ${secs}s` : `${mins}m`;
+    }
+
+    function fileBadgeFor(fileName) {
+        const lower = (fileName || '').toLowerCase();
+        if (lower.endsWith('.html') || lower.endsWith('.xml')) return { cls: 'markup', text: '</>' };
+        if (lower.endsWith('.java') || lower.endsWith('.kt')) return { cls: 'java', text: 'J' };
+        if (lower.endsWith('.yml') || lower.endsWith('.yaml') || lower.endsWith('.json') || lower.endsWith('.properties')) return { cls: 'config', text: '{}' };
+        return { cls: 'code', text: '≡' };
+    }
+
+    function createTurnBlock() {
+        const body = document.getElementById('resultBody');
+        const turnEl = document.createElement('div');
+        turnEl.className = 'turn-block';
+
+        const treeEl = document.createElement('div');
+        treeEl.className = 'activity-tree';
+
+        const topToggle = document.createElement('button');
+        topToggle.type = 'button';
+        topToggle.className = 'tree-toggle';
+        topToggle.innerHTML = `<span class="worked-label">Working...</span><svg class="ico chevron" style="width:13px;height:13px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>`;
+
+        const childrenEl = document.createElement('div');
+        childrenEl.className = 'tree-children';
+
+        const groupHeader = document.createElement('button');
+        groupHeader.type = 'button';
+        groupHeader.className = 'tree-group-header';
+        groupHeader.innerHTML = `<span class="group-summary">Starting execution...</span><svg class="ico chevron" style="width:12px;height:12px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>`;
+
+        const itemsEl = document.createElement('div');
+        itemsEl.className = 'tree-items';
+
+        topToggle.addEventListener('click', () => {
+            topToggle.classList.toggle('collapsed');
+            childrenEl.classList.toggle('hidden');
+        });
+        groupHeader.addEventListener('click', () => {
+            groupHeader.classList.toggle('collapsed');
+            itemsEl.classList.toggle('hidden');
+        });
+
+        childrenEl.appendChild(groupHeader);
+        childrenEl.appendChild(itemsEl);
+        treeEl.appendChild(topToggle);
+        treeEl.appendChild(childrenEl);
+        turnEl.appendChild(treeEl);
+        body.appendChild(turnEl);
+
+        return {
+            turnEl,
+            workedLabel: topToggle.querySelector('.worked-label'),
+            groupSummary: groupHeader.querySelector('.group-summary'),
+            itemsEl,
+            counts: { commands: 0, edited: 0, created: 0, read: 0, searches: 0 },
+            hasStructuredEvents: false
+        };
+    }
+
+    function updateTurnSummary(turn) {
+        if (!turn) return;
+        const parts = [];
+        if (turn.counts.commands > 0) parts.push(turn.counts.commands === 1 ? 'Ran command' : `Ran ${turn.counts.commands} commands`);
+        if (turn.counts.created > 0) parts.push(turn.counts.created === 1 ? 'created file' : `created ${turn.counts.created} files`);
+        if (turn.counts.edited > 0) parts.push(turn.counts.edited === 1 ? 'edited file' : `edited ${turn.counts.edited} files`);
+        if (turn.counts.read > 0) parts.push(turn.counts.read === 1 ? 'read file' : `read ${turn.counts.read} files`);
+        if (turn.counts.searches > 0) parts.push('searched workspace');
+        if (parts.length > 0) {
+            const joined = parts.join(', ');
+            turn.groupSummary.textContent = joined.charAt(0).toUpperCase() + joined.slice(1);
+        }
+    }
+
+    function handleActivityEvent(rawJson) {
+        try {
+            const ev = JSON.parse(rawJson);
+            if (!currentTurn) currentTurn = createTurnBlock();
+            currentTurn.hasStructuredEvents = true;
+
+            const body = document.getElementById('resultBody');
+            const shouldAutoScroll = body.scrollHeight - body.clientHeight <= body.scrollTop + 60;
+
+            if (ev.type === 'COMMAND' || ev.type === 'BUILD') {
+                currentTurn.counts.commands++;
+                const box = document.createElement('div');
+                box.className = 'cmd-box';
+                const isOk = ev.exitCode === 0;
+                const header = document.createElement('button');
+                header.type = 'button';
+                header.className = 'cmd-box-header';
+                header.innerHTML = `<span class="cmd-box-title"><span class="cmd-dot ${isOk ? 'ok' : 'err'}"></span>Ran ${escapeHtml(ev.target)}</span>`
+                    + `<svg class="ico" style="width:13px;height:13px;opacity:0.6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>`;
+                const pre = document.createElement('pre');
+                pre.className = 'cmd-box-output';
+                pre.textContent = (ev.output && ev.output.trim()) ? ev.output : `(exit code ${ev.exitCode})`;
+                header.addEventListener('click', () => box.classList.toggle('open'));
+                box.appendChild(header);
+                box.appendChild(pre);
+                currentTurn.itemsEl.appendChild(box);
+            } else if (ev.type === 'FILE_EDIT' || ev.type === 'FILE_CREATE' || ev.type === 'FILE_APPEND' || ev.type === 'FILE_READ') {
+                if (ev.type === 'FILE_CREATE') currentTurn.counts.created++;
+                else if (ev.type === 'FILE_READ') currentTurn.counts.read++;
+                else currentTurn.counts.edited++;
+
+                const row = document.createElement('div');
+                row.className = 'activity-file-row';
+                const badge = fileBadgeFor(ev.target);
+                const showDiff = ev.type !== 'FILE_READ';
+                const diffHtml = showDiff
+                    ? `<span class="diff-stats"><span class="diff-add">+${ev.addedLines}</span><span class="diff-del">-${ev.removedLines}</span></span>`
+                    : '';
+                row.innerHTML = `<span class="activity-action">${escapeHtml(ev.action)}</span>`
+                    + `<button type="button" class="file-link" title="Preview ${escapeHtml(ev.path)}">`
+                    + `<span class="file-icon-badge ${badge.cls}">${badge.text}</span>`
+                    + `<span>${escapeHtml(ev.target)}</span>`
+                    + `</button>`
+                    + diffHtml;
+                row.querySelector('.file-link').addEventListener('click', () => openFilePreview(ev.path));
+                currentTurn.itemsEl.appendChild(row);
+            } else {
+                currentTurn.counts.searches++;
+                const row = document.createElement('div');
+                row.className = 'activity-file-row';
+                row.innerHTML = `<span class="activity-action">${escapeHtml(ev.action)}</span><span class="hl-path">${escapeHtml(ev.target)}</span>`;
+                currentTurn.itemsEl.appendChild(row);
+            }
+
+            updateTurnSummary(currentTurn);
+            if (shouldAutoScroll) body.scrollTop = body.scrollHeight;
+        } catch (e) {
+            console.warn('Failed to parse activity event', e);
+        }
+    }
+
+    async function openFilePreview(filePath) {
+        const overlay = document.getElementById('filePreviewOverlay');
+        const nameEl = document.getElementById('previewFileName');
+        const metaEl = document.getElementById('previewFileMeta');
+        const codeEl = document.getElementById('previewFileCode');
+
+        nameEl.textContent = 'Loading...';
+        metaEl.textContent = filePath;
+        codeEl.textContent = 'Fetching file from sandbox...';
+        lastPreviewContent = '';
+        overlay.classList.add('show');
+
+        try {
+            const res = await fetch(`/api/agent/file?path=${encodeURIComponent(filePath)}`);
+            const data = await res.json();
+            if (!res.ok) {
+                throw new Error(data.error || 'Unable to preview file.');
+            }
+            nameEl.textContent = data.fileName;
+            metaEl.textContent = `${data.path} · ${data.lineCount} lines` + (data.truncated ? ' (truncated)' : '');
+            lastPreviewContent = data.content || '';
+            const lines = lastPreviewContent.replace(/\r\n/g, '\n').split('\n');
+            codeEl.innerHTML = lines.map((line, i) =>
+                `<span class="preview-line"><span class="preview-ln">${i + 1}</span>${escapeHtml(line)}</span>`
+            ).join('');
+        } catch (err) {
+            nameEl.textContent = 'Preview Unavailable';
+            codeEl.textContent = err.message;
+        }
+    }
+
+    function closeFilePreview() {
+        document.getElementById('filePreviewOverlay').classList.remove('show');
+    }
+
+    async function copyPreviewFile() {
+        if (!lastPreviewContent) return;
+        await navigator.clipboard.writeText(lastPreviewContent);
+    }
+
     function appendLogLine(text) {
+        // Keep sandbox/FinOps/error warnings visible inside the activity tree; hide redundant raw noise when structured events handle it
+        const lower = text.toLowerCase();
+        const isImportant = lower.startsWith('sandbox') || lower.startsWith('finops') || lower.startsWith('command blocked')
+            || lower.startsWith('compilation failed') || lower.startsWith('timeout:') || lower.includes('exited with error');
+        if (!isImportant) return;
+
+        if (!currentTurn) currentTurn = createTurnBlock();
         const body = document.getElementById('resultBody');
         const shouldAutoScroll = body.scrollHeight - body.clientHeight <= body.scrollTop + 60;
         const { cls, label } = classifyLog(text);
@@ -1183,7 +1601,7 @@
         row.innerHTML = `<span class="log-time">${now}</span>`
             + `<span class="log-tag ${cls}">${label}</span>`
             + `<span class="log-msg">${highlightLogMessage(text)}</span>`;
-        body.appendChild(row);
+        currentTurn.itemsEl.appendChild(row);
         if (shouldAutoScroll) body.scrollTop = body.scrollHeight;
     }
 
@@ -1219,7 +1637,11 @@
 
     function renderLiveMetricsBar() {
         const bar = document.getElementById('metricsBar');
-        const elapsedSec = executionStartTime ? ((Date.now() - executionStartTime) / 1000).toFixed(1) : '0.0';
+        const elapsedMs = executionStartTime ? (Date.now() - executionStartTime) : 0;
+        const elapsedSec = (elapsedMs / 1000).toFixed(1);
+        if (currentTurn && currentTurn.workedLabel) {
+            currentTurn.workedLabel.textContent = `Working... ${formatDurationHuman(elapsedMs)}`;
+        }
         let html = ''
             + `<span class="metric-chip">Latency <strong>${elapsedSec}s</strong></span>`
             + `<span class="metric-chip">Calls <strong>${liveProgress.toolCalls} / ${liveProgress.maxToolCalls}</strong></span>`
@@ -1374,6 +1796,7 @@
         if (!currentExecutionId) {
             resultBody.innerHTML = '';
         }
+        currentTurn = createTurnBlock();
         setStatus('loading', 'Agent running...');
 
         const payload = { prompt: payloadText };
@@ -1403,17 +1826,27 @@
 
             eventSource.onmessage = function(event) {
                 const msg = event.data;
-                if (msg.startsWith("[PROGRESS]")) {
+                if (msg.startsWith("[EVENT]")) {
+                    handleActivityEvent(msg.replace("[EVENT]", "").trim());
+                } else if (msg.startsWith("[PROGRESS]")) {
                     handleProgressEvent(msg.replace("[PROGRESS]", "").trim());
                 } else if (msg.startsWith("[METRICS]")) {
                     renderMetrics(msg.replace("[METRICS]", "").trim());
                 } else if (msg.startsWith("[DONE]")) {
                     setStatus('success', 'Completed');
+                    const elapsedMs = lastMetrics ? lastMetrics.durationMs : (executionStartTime ? Date.now() - executionStartTime : 0);
+                    if (currentTurn) {
+                        currentTurn.workedLabel.textContent = `Worked for ${formatDurationHuman(elapsedMs)}`;
+                        if (!currentTurn.hasStructuredEvents) {
+                            currentTurn.groupSummary.textContent = 'Answered directly';
+                        }
+                    }
                     lastFinalText = msg.replace("[DONE]", "").trim();
                     const block = document.createElement('div');
                     block.className = 'final-response';
                     block.innerHTML = renderMarkdownLite(lastFinalText);
-                    resultBody.appendChild(block);
+                    if (currentTurn) currentTurn.turnEl.appendChild(block);
+                    else resultBody.appendChild(block);
                     resultBody.scrollTop = resultBody.scrollHeight;
                     const snapshotMetrics = lastMetrics;
                     finishSession();
@@ -1423,10 +1856,15 @@
                     }
                 } else if (msg.startsWith("[ERROR]")) {
                     setStatus('error', 'Failed');
+                    if (currentTurn) {
+                        const elapsedMs = executionStartTime ? Date.now() - executionStartTime : 0;
+                        currentTurn.workedLabel.textContent = `Stopped after ${formatDurationHuman(elapsedMs)}`;
+                    }
                     const block = document.createElement('div');
                     block.className = 'error-response';
                     block.textContent = msg.replace("[ERROR]", "").trim();
-                    resultBody.appendChild(block);
+                    if (currentTurn) currentTurn.turnEl.appendChild(block);
+                    else resultBody.appendChild(block);
                     resultBody.scrollTop = resultBody.scrollHeight;
                     finishSession();
                 } else {

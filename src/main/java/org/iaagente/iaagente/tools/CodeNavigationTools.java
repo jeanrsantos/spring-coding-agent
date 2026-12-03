@@ -11,6 +11,7 @@ import dev.langchain4j.store.embedding.EmbeddingMatch;
 import dev.langchain4j.store.embedding.EmbeddingStore;
 import org.iaagente.iaagente.security.WorkspaceSandboxGuard;
 import org.iaagente.iaagente.service.SseService;
+import org.iaagente.iaagente.telemetry.AgentActivityEvent;
 import org.iaagente.iaagente.telemetry.ExecutionBudgetGuard;
 import org.springframework.stereotype.Component;
 
@@ -127,6 +128,7 @@ public class CodeNavigationTools {
                 return "The class contains no explicit methods.";
             }
             String result = "Methods found in " + path + ":\n" + String.join("\n", methods);
+            sse.emitEvent(AgentActivityEvent.infoEvent("SEARCH", "Inspected AST", path.getFileName().toString(), path.toString()));
             return budgetGuard.truncateOutput(result, "listClassMethods");
         } catch (ExecutionBudgetGuard.BudgetExceededException e) {
             sse.log("FinOps circuit breaker: " + e.getMessage());

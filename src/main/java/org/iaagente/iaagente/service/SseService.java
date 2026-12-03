@@ -1,5 +1,7 @@
 package org.iaagente.iaagente.service;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.iaagente.iaagente.telemetry.AgentActivityEvent;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
@@ -11,6 +13,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public class SseService {
 
     private final Map<String, SseEmitter> emitters = new ConcurrentHashMap<>();
+    private final ObjectMapper objectMapper = new ObjectMapper();
     private static final ThreadLocal<String> contextId = new InheritableThreadLocal<>();
 
     public static void setContextId(String id) {
@@ -50,6 +53,17 @@ public class SseService {
             }
         } else {
             System.out.println("[AGENT LOG] " + message);
+        }
+    }
+
+    public void emitEvent(AgentActivityEvent event) {
+        if (event == null) {
+            return;
+        }
+        try {
+            log("[EVENT]" + objectMapper.writeValueAsString(event));
+        } catch (Exception e) {
+            System.err.println("[SSE EVENT SERIALIZE ERROR] " + e.getMessage());
         }
     }
 
