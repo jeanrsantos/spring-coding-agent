@@ -516,6 +516,64 @@
             border-top: 1px solid var(--border-subtle);
         }
 
+        .preset-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 8px;
+            margin: 14px 0;
+        }
+        .preset-btn {
+            padding: 9px 6px;
+            border-radius: var(--radius-sm);
+            background: var(--bg-elevated);
+            border: 1px solid var(--border-subtle);
+            color: var(--text-secondary);
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .preset-btn:hover { border-color: var(--border-strong); color: var(--text-primary); }
+        .preset-btn.active {
+            background: var(--accent-soft);
+            border-color: var(--accent);
+            color: #93b7ff;
+        }
+        .budget-recommend-box {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 10px 12px;
+            border-radius: var(--radius-sm);
+            background: var(--warning-soft);
+            border: 1px solid rgba(251, 191, 36, 0.28);
+            color: var(--warning);
+            font-size: 12.5px;
+            margin-bottom: 12px;
+        }
+        .custom-calls-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-top: 10px;
+            font-size: 13px;
+            color: var(--text-secondary);
+        }
+        .custom-calls-row input {
+            width: 88px;
+            background: var(--bg-input);
+            border: 1px solid var(--border-subtle);
+            color: var(--text-primary);
+            border-radius: var(--radius-sm);
+            padding: 7px 10px;
+            font-size: 13px;
+            text-align: center;
+            outline: none;
+        }
+        .custom-calls-row input:focus { border-color: var(--accent); }
+
         svg.ico { width: 15px; height: 15px; flex-shrink: 0; }
 
         @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
@@ -639,11 +697,48 @@
     </div>
 </div>
 
+<div class="modal-overlay" id="budgetModalOverlay" onclick="if (event.target === this) closeBudgetModal()">
+    <div class="modal">
+        <div class="modal-header">
+            <h3 style="display:flex;align-items:center;gap:8px;">
+                <svg class="ico" style="color:var(--warning)" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                Tool-Call Budget Reached
+            </h3>
+            <button class="ghost-btn" style="padding:4px 8px" type="button" onclick="closeBudgetModal()">
+                <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+        </div>
+        <div class="modal-body">
+            <div class="budget-recommend-box">
+                <span id="budgetSummaryText">Reached current tool-call limit.</span>
+                <strong id="budgetRecommendedText">Suggested: 15 calls</strong>
+            </div>
+            <p>Choose how many additional tool calls to grant for the next turn in this same session:</p>
+            <div class="preset-grid" id="budgetPresetGrid">
+                <button type="button" class="preset-btn" data-calls="5" onclick="selectBudgetPreset(5)">5</button>
+                <button type="button" class="preset-btn" data-calls="10" onclick="selectBudgetPreset(10)">10</button>
+                <button type="button" class="preset-btn" data-calls="15" onclick="selectBudgetPreset(15)">15</button>
+                <button type="button" class="preset-btn" data-calls="20" onclick="selectBudgetPreset(20)">20</button>
+                <button type="button" class="preset-btn" data-calls="50" onclick="selectBudgetPreset(50)">50</button>
+            </div>
+            <div class="custom-calls-row">
+                <label for="budgetModalInput">Or enter a custom limit (1–100):</label>
+                <input id="budgetModalInput" type="number" min="1" max="100" value="15" oninput="syncPresetHighlight()" />
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="ghost-btn" type="button" onclick="closeBudgetModal()">Stop Here</button>
+            <button class="primary-btn" type="button" onclick="confirmContinueBudget()">Continue Execution</button>
+        </div>
+    </div>
+</div>
+
 <script>
     let workspacesList = ["workspace"];
     let currentExecutionId = null;
     let eventSource = null;
     let lastFinalText = "";
+    let lastMetrics = null;
 
     function renderDirectories() {
         const display = document.getElementById('dirDisplayList');
@@ -808,6 +903,7 @@
     function renderMetrics(rawJson) {
         try {
             const m = JSON.parse(rawJson);
+            lastMetrics = m;
             const bar = document.getElementById('metricsBar');
             const seconds = (m.durationMs / 1000).toFixed(2);
             const cost = Number(m.estimatedCostUsd || 0).toFixed(6);
@@ -829,10 +925,61 @@
         }
     }
 
-    async function executeTask() {
+    function extractRecommendedCalls(text) {
+        if (!text) return 15;
+        const patterns = [
+            /recommended\s+maxtoolcalls\s*[:=]?\s*(\d+)/i,
+            /maxtoolcalls\s*[:=]?\s*(\d+)/i,
+            /(\d+)\s+(?:additional\s+|more\s+)?(?:tool\s+)?calls/i
+        ];
+        for (const regex of patterns) {
+            const match = text.match(regex);
+            if (match && match[1]) {
+                const n = parseInt(match[1], 10);
+                if (!isNaN(n) && n >= 1 && n <= 100) return n;
+            }
+        }
+        return 15;
+    }
+
+    function openBudgetModal(usedCalls, recommendedCalls) {
+        document.getElementById('budgetSummaryText').textContent = `Paused after ${usedCalls} tool calls.`;
+        document.getElementById('budgetRecommendedText').textContent = `Suggested: ${recommendedCalls} calls`;
+        document.getElementById('budgetModalInput').value = recommendedCalls;
+        syncPresetHighlight();
+        document.getElementById('budgetModalOverlay').classList.add('show');
+    }
+
+    function closeBudgetModal() {
+        document.getElementById('budgetModalOverlay').classList.remove('show');
+    }
+
+    function selectBudgetPreset(value) {
+        document.getElementById('budgetModalInput').value = value;
+        syncPresetHighlight();
+    }
+
+    function syncPresetHighlight() {
+        const current = parseInt(document.getElementById('budgetModalInput').value, 10);
+        document.querySelectorAll('#budgetPresetGrid .preset-btn').forEach(btn => {
+            const btnVal = parseInt(btn.getAttribute('data-calls'), 10);
+            btn.classList.toggle('active', btnVal === current);
+        });
+    }
+
+    function confirmContinueBudget() {
+        const chosen = parseInt(document.getElementById('budgetModalInput').value, 10);
+        const validCalls = (!isNaN(chosen) && chosen >= 1 && chosen <= 100) ? chosen : 15;
+        document.getElementById('maxToolCallsInput').value = validCalls;
+        closeBudgetModal();
+        executeTask('Continue from where you stopped and complete the remaining steps.');
+    }
+
+    async function executeTask(overridePrompt = null) {
         stopVoiceInput();
-        const promptInput = document.getElementById('promptInput').value.trim();
+        const promptInput = (overridePrompt !== null ? overridePrompt : document.getElementById('promptInput').value).trim();
         if (!promptInput) return;
+        lastMetrics = null;
 
         const payloadText = workspacesList.length > 0
             ? `[TARGET WORKSPACE DIRECTORIES]\n${workspacesList.join('\n')}\n\n[TASK]\n${promptInput}`
@@ -888,7 +1035,13 @@
                     block.textContent = lastFinalText;
                     resultBody.appendChild(block);
                     resultBody.scrollTop = resultBody.scrollHeight;
+                    const shouldPromptBudget = lastMetrics && lastMetrics.budgetExceeded;
+                    const usedCalls = lastMetrics ? lastMetrics.toolCalls : 0;
                     finishSession();
+                    if (shouldPromptBudget) {
+                        const recommended = extractRecommendedCalls(lastFinalText);
+                        openBudgetModal(usedCalls, recommended);
+                    }
                 } else if (msg.startsWith("[ERROR]")) {
                     setStatus('error', 'Failed');
                     const block = document.createElement('div');
