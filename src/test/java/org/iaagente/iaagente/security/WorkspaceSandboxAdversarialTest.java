@@ -134,4 +134,14 @@ class WorkspaceSandboxAdversarialTest {
         String content = fileSystemTools.readFile(allowedWorkspace.resolve("App.java").toString());
         assertTrue(content.contains("class App {}"), content);
     }
+
+    @Test
+    @DisplayName("Generates human-readable chronological sessionId accepted by WorkspaceSandboxGuard")
+    void shouldGenerateHumanReadableSandboxValidSessionId() {
+        String prompt = "[TARGET WORKSPACE DIRECTORIES]\nworkspace\n\n[TASK]\nCriação de um CRUD de produtos";
+        String id = AgentController.generateReadableSessionId(prompt);
+
+        assertEquals(id, sandboxGuard.validateSessionId(id));
+        assertTrue(id.matches("^\\d{4}-\\d{2}-\\d{2}_\\d{2}-\\d{2}-\\d{2}_criacao-de-um-crud-de-produt_[a-f0-9]{4}$"), id);
+    }
 }

@@ -14,6 +14,10 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
+import java.text.Normalizer;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -21,6 +25,9 @@ import java.util.concurrent.ConcurrentHashMap;
 @RestController
 @RequestMapping("/api/agent")
 public class AgentController {
+
+    private static final DateTimeFormatter SESSION_TS_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss");
+    private static final int MAX_SLUG_LENGTH = 28;
 
     private final CodeAgent codeAgent;
     private final SseService sseService;
@@ -64,7 +71,7 @@ public class AgentController {
         String executionId;
         try {
             executionId = (requestedId == null || requestedId.isBlank())
-                    ? UUID.randomUUID().toString()
+                    ? generateReadableSessionId(prompt)
                     : sandboxGuard.validateSessionId(requestedId);
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
@@ -141,6 +148,37 @@ public class AgentController {
             workerThread.interrupt();
         }
         return ResponseEntity.noContent().build();
+    }
+
+    public static String generateReadableSessionId(String prompt) {
+        String timestamp = LocalDateTime.now().format(SESSION_TS_FORMATTER);
+        String slug = extractPromptSlug(prompt);
+        String shortHash = UUID.randomUUID().toString().substring(0, 4);
+        return timestamp + "_" + slug + "_" + shortHash;
+    }
+
+    private static String extractPromptSlug(String prompt) {
+        if (prompt == null || prompt.isBlank()) {
+            return "task";
+        }
+        String taskPart = prompt;
+        int taskMarker = prompt.indexOf("[TASK]");
+        if (taskMarker >= 0) {
+            taskPart = prompt.substring(taskMarker + "[TASK]".length()).trim();
+        }
+        String normalized = Normalizer.normalize(taskPart, Normalizer.Form.NFD)
+                .replaceAll("\\p{InCombiningDiacriticalMarks}+", "")
+                .toLowerCase(Locale.ROOT)
+                .replaceAll("[^a-z0-9]+", "-")
+                .replaceAll("^-+|-+$", "");
+
+        if (normalized.isBlank()) {
+            return "task";
+        }
+        if (normalized.length() > MAX_SLUG_LENGTH) {
+            normalized = normalized.substring(0, MAX_SLUG_LENGTH).replaceAll("-+$", "");
+        }
+        return normalized.isBlank() ? "task" : normalized;
     }
 
     private String validateSessionOrThrow(String sessionId) {
